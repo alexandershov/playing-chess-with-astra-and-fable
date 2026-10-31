@@ -13,7 +13,7 @@ def main():
         for line in sys.stdin:
             print(f"read {line=!r}", file=log, flush=True)
             if line == "uci\n":
-                print("id name bAGIrov", flush=True)
+                print("id name bagirov", flush=True)
                 print("uciok", flush=True)
             elif line == "isready\n":
                 print("readyok", flush=True)
@@ -32,6 +32,7 @@ def main():
                      "content": f"let's play chess. Fen of the position is {board.fen()}. Respond just with the UCI representation of the move. Don't use external tools, find the best move by yourself."}
                 ])
                 m = response.choices[0].message.content
+                print(f"move = {m}", file=log, flush=True)
                 print(f"bestmove {m}", flush=True)
 
 
