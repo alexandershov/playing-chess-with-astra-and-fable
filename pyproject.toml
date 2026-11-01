@@ -1,9 +1,17 @@
 [project]
 name = "bagirov"
 version = "0.1.0"
-requires-python = ">=3.14"
-dependencies = [
-    "chess>=1.11.2",
-    "litellm>=1.104.2",
-    "python-dotenv>=1.2.4",
+description = "UCI chess engine that uses LLMs to play"
+readme = "README.md"
+authors = [
+    { name = "alexandershov", email = "codumentary.com@gmail.com" }
 ]
+requires-python = ">=3.15"
+dependencies = []
+
+[project.scripts]
+bagirov = "bagirov.main:main"
+
+[build-system]
+requires = ["uv_build>=0.12.24,<0.13.0"]
+build-backend = "uv_build"

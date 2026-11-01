@@ -1,7 +1,7 @@
 # bagirov
 
 ## What is it?
-UCI chess engine that uses LLMs to make moves.
+UCI chess engine that uses LLMs to play.
 
 
 ## Usage
