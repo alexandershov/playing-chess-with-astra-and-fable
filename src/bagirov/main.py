@@ -1,4 +1,81 @@
 import asyncio
+from dataclasses import dataclass
+
+import chess
+
+
+class Event:
+    """
+    Base class for all input events.
+    It's used both for the UCI commands and for internal events (e.g. if LLM has responded).
+
+    See https://www.wbec-ridderkerk.nl/html/UCIProtocol.html for the description of UCI protocol
+    """
+
+
+@dataclass(frozen=True)
+class Uci(Event):
+    """Represents "uci" UCI command"""
+
+
+@dataclass(frozen=True)
+class SetOption(Event):
+    """Represents "setoption" UCI command"""
+    name: str
+    value: str
+
+
+@dataclass(frozen=True)
+class IsReady(Event):
+    """Represents "isready" UCI command"""
+
+
+@dataclass(frozen=True)
+class UciNewGame(Event):
+    """Represents "ucinewgame" UCI command"""
+
+
+@dataclass(frozen=True)
+class Position(Event):
+    """Represents "position" UCI command"""
+    board: chess.Board
+    moves: list[chess.Move]
+
+
+@dataclass(frozen=True)
+class Go(Event):
+    """
+    Represents "go" UCI command.
+
+    All arguments in "go" command are ignored.
+    E.g. command "go wtime 299000 btime 300000 winc 1000 binc 1000 movestogo 40" is represented by
+    just Go() losing all information about wtime/btime/etc - we don't use this information.
+    """
+
+
+@dataclass(frozen=True)
+class Quit(Event):
+    """Represents "quit" UCI command"""
+
+
+@dataclass(frozen=True)
+class Unknown(Event):
+    """
+    Used when we can't parse UCI command: e.g. if command is unknown or malformed
+    `input` attribute contains the UCI command that we (unsuccessfully) tried to parse.
+    """
+    input: str
+
+
+def parse_uci_command(s: str) -> Event:
+    """
+    `s` doesn't contain OS specific ("\n", "\r\n", etc) line ending.
+    Caller should strip this line ending away before calling `parse_uci_command()`.
+
+    If `s` represents unknown or malformed UCI command then we return an event `Unknown(input=s)`
+
+    >>> parse_uci_command("uci") == Uci()
+    """
 
 
 async def amain():
