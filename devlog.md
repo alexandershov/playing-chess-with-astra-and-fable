@@ -1,5 +1,11 @@
 # devlog
 
+## 2026-11-01
+Goals:
+* ✅ `[done in 5m]` Setup testing infrastructure `[5m]`
+  * `uv add pytest --dev` and then `uv run pytest` or "Python tests" -> "Autodetect" in Intellij "Edit configurations"
+* Add parsing of UCI strings into events
+
 ## 2026-10-30
 
 So, let's design this son of a bitch.
