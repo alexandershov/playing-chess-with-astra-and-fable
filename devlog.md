@@ -1,10 +1,21 @@
 # devlog
 
+## Week of 2026-11-01 -- 2026-11-07
+Goals:
+* Implement clean version without passing context and post-game analysis
+  * Parse events
+  * Talk with LLM
+  * Convert stdin to events
+  * Put it all together
+  * Tests
+
 ## 2026-11-01
 Goals:
 * ✅ `[done in 5m]` Setup testing infrastructure `[5m]`
   * `uv add pytest --dev` and then `uv run pytest` or "Python tests" -> "Autodetect" in Intellij "Edit configurations"
-* Add parsing of UCI strings into events
+* ⏳ `[started at 14:15]` Add parsing of UCI strings into events (without `position` for now) `[1h]`
+  See [events.md](./design/events.md) for more details.
+* Read https://gameprogrammingpatterns.com/state.html
 
 ## 2026-10-30
 
