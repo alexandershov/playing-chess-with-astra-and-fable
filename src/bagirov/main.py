@@ -63,18 +63,21 @@ class Unknown(Event):
     """
     Used when we can't parse UCI command: e.g. if command is unknown or malformed
     `input` attribute contains the UCI command that we (unsuccessfully) tried to parse.
+
+    `reason` attribute contains, ahem, human-readable reason why we couldn't parse the command.
     """
     input: str
+    reason: str
 
 
 def parse_uci_command(s: str) -> Event:
     """
-    `s` doesn't contain OS specific ("\n", "\r\n", etc) line ending.
+    >>> parse_uci_command("uci") == Uci()
+
+    `s` should not contain OS specific ("\n", "\r\n", etc) line ending.
     Caller should strip this line ending away before calling `parse_uci_command()`.
 
-    If `s` represents unknown or malformed UCI command then we return an event `Unknown(input=s)`
-
-    >>> parse_uci_command("uci") == Uci()
+    If `s` represents unknown or malformed UCI command then we return `Unknown(input=s, reason=human_readable_reason)`
     """
 
 

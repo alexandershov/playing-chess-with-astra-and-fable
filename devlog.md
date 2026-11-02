@@ -5,7 +5,8 @@ Goals:
 * Implement clean version without passing context and post-game analysis
   * Parse events
   * Talk with LLM
-  * Convert stdin to events
+  * Event queue (convert stdin to events, add LLM events to it)
+  * Logging
   * Put it all together
   * Tests
 
