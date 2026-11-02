@@ -22,7 +22,7 @@ class Uci(Event):
 class SetOption(Event):
     """Represents "setoption" UCI command"""
     name: str
-    value: str
+    value: str | None
 
 
 @dataclass(frozen=True)
@@ -79,6 +79,39 @@ def parse_uci_command(s: str) -> Event:
 
     If `s` represents unknown or malformed UCI command then we return `Unknown(input=s, reason=human_readable_reason)`
     """
+    match s.split():
+        case ["uci"]:
+            return Uci()
+        case ["setoption", "name", name, "value", value]:
+            # e.g. "setoption name Style value Risky"
+            # we don't support spaces in option names and values
+            return SetOption(name, value)
+        case ["setoption", "name", name]:
+            # value is optional, e.g. for buttons
+            return SetOption(name, None)
+        case ["isready"]:
+            return IsReady()
+        case ["ucinewgame"]:
+            return UciNewGame()
+        case ["position", "startpos", "moves", moves]:
+            # we don't support "position fen moves ...", since we'll only play games from the starting position
+            try:
+                parsed_moves = [chess.Move.from_uci(a_move) for a_move in moves]
+            except ValueError as exc:
+                # malformed UCI move
+                return Unknown(
+                    input=s,
+                    reason=f"could not parse moves: {exc}")
+            return Position(
+                board=chess.Board(),
+                moves=parsed_moves)
+        case ["go", *_]:
+            # we ignore all arguments to the 'go' command
+            return Go()
+        case ["quit"]:
+            return Quit()
+        case _:
+            return Unknown(input=s, reason=f"unsupported UCI command {s}")
 
 
 async def amain():
