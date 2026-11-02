@@ -3,8 +3,8 @@
 ## Week of 2026-11-01 -- 2026-11-07
 Goals:
 * Implement clean version without passing context and post-game analysis
-  * Parse events
-  * Talk with LLM
+  * ✅ Parse events
+  * ✅ Talk with LLM
   * Event queue (convert stdin to events, add LLM events to it)
   * Logging
   * Put it all together
@@ -12,7 +12,7 @@ Goals:
 
 ## 2026-11-02
 Goals:
-* ⏳ `[started at 20:36]` Talk with LLM `[1h]`
+* ✅ `[done in 33m]` Talk with LLM `[1h]`
 * Read https://gameprogrammingpatterns.com/state.html
 
 
