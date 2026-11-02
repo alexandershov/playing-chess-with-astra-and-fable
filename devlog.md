@@ -10,13 +10,18 @@ Goals:
   * Put it all together
   * Tests
 
+## 2026-11-02
+Goals:
+* ⏳ `[started at 20:36]` Talk with LLM `[1h]`
+* Read https://gameprogrammingpatterns.com/state.html
+
+
 ## 2026-11-01
 Goals:
 * ✅ `[done in 5m]` Setup testing infrastructure `[5m]`
   * `uv add pytest --dev` and then `uv run pytest` or "Python tests" -> "Autodetect" in Intellij "Edit configurations"
-* ⏳ `[started at 14:15]` Add parsing of UCI strings into events (without `position` for now) `[1h]`
+* ✅ Add parsing of UCI strings into events (without `position` for now) `[1h]`
   See [events.md](./design/events.md) for more details.
-* Read https://gameprogrammingpatterns.com/state.html
 
 ## 2026-10-30
 
