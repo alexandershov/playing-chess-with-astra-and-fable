@@ -2,6 +2,7 @@ import asyncio
 from dataclasses import dataclass
 
 import chess
+import litellm
 
 
 class Event:
@@ -112,6 +113,27 @@ def parse_uci_command(s: str) -> Event:
             return Quit()
         case _:
             return Unknown(input=s, reason=f"unsupported UCI command {s}")
+
+
+async def find_best_move(board: chess.Board, model: str) -> chess.Move:
+    """
+    Ask LLM to find the best move on a board.
+
+    Can raise exceptions from litellm.acompletion.
+    Requires that environment is set up with the relevant API keys (OPENAI_API_KEY/ANTHROPIC_API_KEY/etc)
+    """
+    response = await litellm.acompletion(
+        model=model,
+        message=[{
+            "role": "user",
+            "content": f"""Find the best move in the chess position represented by FEN {board.fen()}
+                       Return the move in UCI format.
+                       Don't call any tools, find the best move by yourself"""
+        }])
+    # noinspection unresolved-references
+    uci_move = response.choices[0].message.content
+    assert uci_move is not None
+    return chess.Move.from_uci(uci_move)
 
 
 async def amain():
