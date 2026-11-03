@@ -1,5 +1,7 @@
 import asyncio
+import sys
 from dataclasses import dataclass
+from typing import Any, AsyncGenerator
 
 import chess
 import litellm
@@ -94,7 +96,7 @@ def parse_uci_command(s: str) -> Event:
             return IsReady()
         case ["ucinewgame"]:
             return UciNewGame()
-        case ["position", "startpos", "moves", moves]:
+        case ["position", "startpos", "moves", *moves]:
             # we don't support "position fen moves ...", since we'll only play games from the starting position
             try:
                 parsed_moves = [chess.Move.from_uci(a_move) for a_move in moves]
@@ -112,7 +114,7 @@ def parse_uci_command(s: str) -> Event:
         case ["quit"]:
             return Quit()
         case _:
-            return Unknown(input=s, reason=f"unsupported UCI command {s}")
+            return Unknown(input=s, reason=f"unsupported UCI command: {s!r}")
 
 
 async def find_best_move(board: chess.Board, model: str) -> chess.Move:
@@ -136,8 +138,20 @@ async def find_best_move(board: chess.Board, model: str) -> chess.Move:
     return chess.Move.from_uci(uci_move)
 
 
+async def aiter_stdin() -> AsyncGenerator[str, Any]:
+    """
+    Yields lines from stdin as returned by .readline().
+
+    Lines end with the line separator ("\n" in the universal newline mode)
+    """
+    # TODO: handle ctrl-c better
+    while line := await asyncio.to_thread(sys.stdin.readline):
+        yield line
+
+
 async def amain():
-    print("hello!")
+    async for line in aiter_stdin():
+        print(parse_uci_command(line.strip('\n')))
 
 
 def main():
