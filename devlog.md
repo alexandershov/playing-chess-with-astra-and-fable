@@ -5,16 +5,17 @@ Goals:
 * Implement clean version without passing context and post-game analysis
   * ✅ Parse events
   * ✅ Talk with LLM
+  * ✅ Logging
   * Event queue (convert stdin to events, add LLM events to it)
     * Read https://gameprogrammingpatterns.com/state.html
-  * Logging
   * Put it all together
   * Tests
 
 ## 2026-11-02
 Goals:
-* ⏳`[started at 20:21]` Convert stdin to events `[30m]`
-* Logging `[30m]`
+* ✅`[done in 30m]` Convert stdin to events `[30m]`
+* ✅`[done in 26m]` Logging `[30m]`
+  * See [logging.md](./design/logging.md) for more details.
 
 ## 2026-11-02
 Goals:

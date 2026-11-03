@@ -1,4 +1,6 @@
+import argparse
 import asyncio
+import logging
 import sys
 from dataclasses import dataclass
 from typing import Any, AsyncGenerator
@@ -149,9 +151,22 @@ async def aiter_stdin() -> AsyncGenerator[str, Any]:
         yield line
 
 
+def parse_args():
+    """Parse command line arguments"""
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--log-path', default='bagirov.log')
+    return parser.parse_args()
+
+
 async def amain():
-    async for line in aiter_stdin():
-        print(parse_uci_command(line.strip('\n')))
+    args = parse_args()
+    logging.basicConfig(filename=args.log_path, level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    try:
+        async for line in aiter_stdin():
+            print(parse_uci_command(line.strip('\n')))
+    except Exception:
+        logging.exception('got an unexpected exception')
+        raise
 
 
 def main():
