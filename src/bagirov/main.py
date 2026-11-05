@@ -1,6 +1,7 @@
 import argparse
 import asyncio
 import logging
+import os
 import sys
 from dataclasses import dataclass
 from typing import Any, AsyncGenerator
@@ -142,13 +143,25 @@ async def find_best_move(board: chess.Board, model: str) -> chess.Move:
 
 async def aiter_stdin() -> AsyncGenerator[str, Any]:
     """
-    Yields lines from stdin as returned by .readline().
+    Asynchronuously read lines from stdin.
 
-    Lines end with the line separator ("\n" in the universal newline mode)
+    Stdin is expected to contain utf-8 lines.
+    In case if lines are not valid utf-8 they'll be decoded into string using errors='backslashreplace'.
+
+    Returned lines end with the line separator (e.g. "\n")
     """
-    # TODO: handle ctrl-c better
-    while line := await asyncio.to_thread(sys.stdin.readline):
-        yield line
+    reader = asyncio.StreamReader()
+    protocol = asyncio.StreamReaderProtocol(reader)
+    await asyncio.get_running_loop().connect_read_pipe(lambda: protocol, sys.stdin)
+    try:
+        while line := await reader.readuntil(os.linesep.encode('utf-8')):
+            yield line.decode('utf-8', errors='backslashreplace')
+    except asyncio.IncompleteReadError as exc:
+        if exc.partial == b"":
+            # we got an EOF, just return
+            return
+        # should never happen
+        raise
 
 
 def parse_args():
@@ -163,7 +176,7 @@ async def amain():
     logging.basicConfig(filename=args.log_path, level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     try:
         async for line in aiter_stdin():
-            print(parse_uci_command(line.strip('\n')))
+            print(parse_uci_command(line.removesuffix(os.linesep)))
     except Exception:
         logging.exception('got an unexpected exception')
         raise

@@ -7,11 +7,16 @@ Goals:
   * ✅ Talk with LLM
   * ✅ Logging
   * Event queue (convert stdin to events, add LLM events to it)
-    * Read https://gameprogrammingpatterns.com/state.html
-  * Put it all together
+    * ✅ Read https://gameprogrammingpatterns.com/state.html
+  * Put it all together (handle setoption for LLM model name)
   * Tests
 
-## 2026-11-02
+## 2026-11-05
+Goals:
+* ⏳`[20:26]`Event queue (convert stdin to events, add LLM events to it) `[1h]`
+
+
+## 2026-11-03
 Goals:
 * ✅`[done in 30m]` Convert stdin to events `[30m]`
 * ✅`[done in 26m]` Logging `[30m]`
