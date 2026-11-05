@@ -1,5 +1,6 @@
 import argparse
 import asyncio
+import enum
 import logging
 import os
 import sys
@@ -8,6 +9,41 @@ from typing import Any, AsyncGenerator
 
 import chess
 import litellm
+
+
+class State(enum.StrEnum):
+    """
+    State in our FSM.
+
+    See `process_queue` for the transition rules.
+    """
+
+    # initial state
+    STARTED = enum.auto()
+
+    # we're mostly in the PLAYING state between UCI commands `ucinewgame` (inclusive) and `quit` (exclusive)
+    # 'mostly' because after receiving `go` command we transition into THINKING state
+    PLAYING = enum.auto()
+
+    # LLM is thinking
+    THINKING = enum.auto()
+
+    # we got quit command
+    QUIT = enum.auto()
+
+
+@dataclass(frozen=True)
+class Data:
+    """
+    Represents current data of our engine.
+
+    `position` is set by UCI command `position` and reset by `ucinewgame`.
+    `version` starts with 1 and is incremented when Data meaningfully changes.
+    UCI commands `isready` and `go` are the only commands that don't increment version.
+    """
+    state: State
+    position: chess.Board | None
+    version: int
 
 
 class Event:
@@ -44,7 +80,7 @@ class UciNewGame(Event):
 @dataclass(frozen=True)
 class Position(Event):
     """Represents "position" UCI command"""
-    board: chess.Board
+    position: chess.Board
     moves: list[chess.Move]
 
 
@@ -62,6 +98,11 @@ class Go(Event):
 @dataclass(frozen=True)
 class Quit(Event):
     """Represents "quit" UCI command"""
+
+
+@dataclass(frozen=True)
+class Eof(Event):
+    """Artificial event that is generated when we got eof from stdin"""
 
 
 @dataclass(frozen=True)
@@ -109,7 +150,7 @@ def parse_uci_command(s: str) -> Event:
                     input=s,
                     reason=f"could not parse moves: {exc}")
             return Position(
-                board=chess.Board(),
+                position=chess.Board(),
                 moves=parsed_moves)
         case ["go", *_]:
             # we ignore all arguments to the 'go' command
@@ -120,9 +161,9 @@ def parse_uci_command(s: str) -> Event:
             return Unknown(input=s, reason=f"unsupported UCI command: {s!r}")
 
 
-async def find_best_move(board: chess.Board, model: str) -> chess.Move:
+async def find_best_move(position: chess.Board, model: str) -> chess.Move:
     """
-    Ask LLM to find the best move on a board.
+    Ask LLM to find the best move in a given position using LLM `model`.
 
     Can raise exceptions from litellm.acompletion.
     Requires that environment is set up with the relevant API keys (OPENAI_API_KEY/ANTHROPIC_API_KEY/etc)
@@ -131,7 +172,7 @@ async def find_best_move(board: chess.Board, model: str) -> chess.Move:
         model=model,
         message=[{
             "role": "user",
-            "content": f"""Find the best move in the chess position represented by FEN {board.fen()}
+            "content": f"""Find the best move in the chess position represented by FEN {position.fen()}
                        Return the move in UCI format.
                        Don't call any tools, find the best move by yourself"""
         }])
@@ -171,15 +212,33 @@ def parse_args():
     return parser.parse_args()
 
 
-async def amain():
+async def amain() -> None:
+    """
+    UCI chess engine that uses LLM to play.
+
+    Reads UCI commands from stdin and responds to stdout.
+    """
     args = parse_args()
     logging.basicConfig(filename=args.log_path, level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    queue: asyncio.Queue[Event] = asyncio.Queue()
+    worker = asyncio.create_task(process_queue(queue))
     try:
         async for line in aiter_stdin():
-            print(parse_uci_command(line.removesuffix(os.linesep)))
+            await queue.put(parse_uci_command(line.removesuffix(os.linesep)))
+        await queue.put(Eof())
     except Exception:
         logging.exception('got an unexpected exception')
         raise
+    await worker
+
+
+async def process_queue(queue: asyncio.Queue[Event]) -> None:
+    """
+    Process all events in a queue.
+
+    Processing is stopped when we encounter Eof() event.
+    """
+    pass
 
 
 def main():
