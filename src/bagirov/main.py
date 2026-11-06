@@ -194,7 +194,7 @@ async def find_best_move(data: Data, model: str, reasoning_effort: str, queue: a
         response = await litellm.acompletion(
             model=model,
             reasoning_effort=reasoning_effort,
-            message=[{
+            messages=[{
                 "role": "user",
                 "content": f"""Find the best move in the chess position represented by FEN {data.position.fen()}
                           Return the move in UCI format.
@@ -329,7 +329,7 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
                             logging.info("ignoring `go` command without position")
                         else:
                             data = data.update(state=State.THINKING)
-                            tg.create_task(find_best_move(data, "gpt-4o", reasoning_effort="low", queue=queue))
+                            tg.create_task(find_best_move(data, "gpt-6-luna", reasoning_effort="low", queue=queue))
                     case _:
                         logging.info("ignoring unexpected event %s", event)
             case State.THINKING:
