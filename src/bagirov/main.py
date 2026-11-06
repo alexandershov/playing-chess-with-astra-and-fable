@@ -333,6 +333,8 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
                         logging.info("ignoring unexpected event %s", event)
             case State.THINKING:
                 match event:
+                    case UciNewGame():
+                        data = data.update(state=State.PLAYING, position=None)
                     case LLMResponded() if event.data_version == data.version:
                         output(f"bestmove {event.best_move}")
                         data = data.update(state=State.PLAYING)
