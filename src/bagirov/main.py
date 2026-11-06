@@ -1,5 +1,6 @@
 import argparse
 import asyncio
+import dataclasses
 import enum
 import logging
 import os
@@ -20,6 +21,9 @@ class State(enum.StrEnum):
 
     # initial state
     STARTED = enum.auto()
+
+    # we switch to WAITING_TO_PLAY after `uci`
+    WAITING_TO_PLAY = enum.auto()
 
     # we're mostly in the PLAYING state between UCI commands `ucinewgame` (inclusive) and `quit` (exclusive)
     # 'mostly' because after receiving `go` command we transition into THINKING state
@@ -44,6 +48,10 @@ class Data:
     state: State
     position: chess.Board | None
     version: int
+
+    def update(self, **kwargs) -> Data:
+        """Return new Data with the incremented version"""
+        return dataclasses.replace(self, **kwargs, version=self.version + 1)
 
 
 class Event:
@@ -93,6 +101,20 @@ class Go(Event):
     E.g. command "go wtime 299000 btime 300000 winc 1000 binc 1000 movestogo 40" is represented by
     just Go() losing all information about wtime/btime/etc - we don't use this information.
     """
+
+
+@dataclass(frozen=True)
+class LLMResponded(Event):
+    """LLM responded with the best move at the given version."""
+    best_move: str
+    data_version: int
+
+
+@dataclass(frozen=True)
+class LLMErrored(Event):
+    """LLM responded with the error at the given version."""
+    description: str
+    data_version: int
 
 
 @dataclass(frozen=True)
@@ -195,7 +217,8 @@ async def aiter_stdin() -> AsyncGenerator[str, Any]:
     protocol = asyncio.StreamReaderProtocol(reader)
     await asyncio.get_running_loop().connect_read_pipe(lambda: protocol, sys.stdin)
     try:
-        while line := await reader.readuntil(os.linesep.encode('utf-8')):
+        while True:
+            line = await reader.readuntil(os.linesep.encode('utf-8'))
             yield line.decode('utf-8', errors='backslashreplace')
     except asyncio.IncompleteReadError as exc:
         if exc.partial == b"":
@@ -220,8 +243,9 @@ async def amain() -> None:
     """
     args = parse_args()
     logging.basicConfig(filename=args.log_path, level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    data = Data(state=State.STARTED, position=None, version=1)
     queue: asyncio.Queue[Event] = asyncio.Queue()
-    worker = asyncio.create_task(process_queue(queue))
+    worker = asyncio.create_task(process_queue(data, queue))
     try:
         async for line in aiter_stdin():
             await queue.put(parse_uci_command(line.removesuffix(os.linesep)))
@@ -232,13 +256,36 @@ async def amain() -> None:
     await worker
 
 
-async def process_queue(queue: asyncio.Queue[Event]) -> None:
+async def process_queue(data: Data, queue: asyncio.Queue[Event]) -> None:
     """
     Process all events in a queue.
 
     Processing is stopped when we encounter Eof() event.
     """
-    pass
+    while (event := await queue.get()) != Eof():
+        logging.info("got an event %s", event)
+        if isinstance(event, Unknown):
+            logging.info("could not parse UCI command %r: %s", event.input, event.reason)
+            continue
+        elif isinstance(event, IsReady):
+            output("readyok")
+            continue
+        elif isinstance(event, Quit):
+            break
+        match data.state:
+            case State.STARTED:
+                match event:
+                    case Uci():
+                        output("id name bagirov")
+                        output("uciok")
+                        data = data.update(state=State.WAITING_TO_PLAY)
+                    case _:
+                        logging.info("ignoring unexpected event %s", event)
+    logging.info("exiting")
+
+
+def output(*args, **kwargs) -> None:
+    print(*args, **kwargs, flush=True)
 
 
 def main():

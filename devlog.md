@@ -13,7 +13,7 @@ Goals:
 
 ## 2026-11-05
 Goals:
-* ⏳`[20:26]`Event queue (convert stdin to events, add LLM events to it) `[1h]`
+* ⏳`[started at 19:10]`Event queue (convert stdin to events, add LLM events to it) `[1h]`
 
 
 ## 2026-11-03
