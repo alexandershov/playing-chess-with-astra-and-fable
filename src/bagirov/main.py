@@ -286,6 +286,8 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
     data = Data(state=State.STARTED, position=None, version=1)
     while (event := await queue.get()) != Eof():
         logging.info("got an event %s", event)
+
+        # handle events applicable to every state separately to avoid duplication
         if isinstance(event, Unknown):
             logging.info("could not parse UCI command %r: %s", event.input, event.reason)
             continue
@@ -293,7 +295,9 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
             output("readyok")
             continue
         elif isinstance(event, Quit):
+            data = data.update(state=State.QUIT)
             break
+
         match data.state:
             case State.STARTED:
                 match event:
@@ -327,7 +331,21 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
                             tg.create_task(find_best_move(data, "gpt-4o", reasoning_effort="low", queue=queue))
                     case _:
                         logging.info("ignoring unexpected event %s", event)
-    logging.info("exiting")
+            case State.THINKING:
+                match event:
+                    case LLMResponded() if event.data_version == data.version:
+                        output(f"bestmove {event.best_move}")
+                        data = data.update(state=State.PLAYING)
+                    case LLMErrored() if event.data_version == data.version:
+                        logging.info("exiting, LLM returned an error: %s", event.description)
+                        data = data.update(state=State.QUIT)
+                        break
+                    case LLMErrored() | LLMResponded():
+                        logging.info("ignoring event %s: data version has changed", event)
+                    case _:
+                        logging.info("ignoring unexpected event %s", event)
+
+    logging.info("exiting, data = %s", data)
 
 
 def output(*args, **kwargs) -> None:
