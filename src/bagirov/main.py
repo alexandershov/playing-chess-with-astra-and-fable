@@ -44,6 +44,8 @@ class Data:
     """
     state: State
     position: chess.Board | None
+    model: str
+    reasoning_effort: str
     version: int
 
     def update(self, **kwargs) -> Data:
@@ -180,9 +182,9 @@ def parse_uci_command(s: str) -> Event:
             return Unknown(input=s, reason=f"unsupported UCI command: {s!r}")
 
 
-async def find_best_move(data: Data, model: str, reasoning_effort: str, queue: asyncio.Queue[Event]):
+async def find_best_move(data: Data, queue: asyncio.Queue[Event]):
     """
-    Ask LLM to find the best move in a given position using LLM `model`.
+    Ask LLM to find the best move.
 
     Requires that environment is set up with the relevant API keys (OPENAI_API_KEY/ANTHROPIC_API_KEY/etc)
 
@@ -192,8 +194,8 @@ async def find_best_move(data: Data, model: str, reasoning_effort: str, queue: a
     assert data.position is not None
     try:
         response = await litellm.acompletion(
-            model=model,
-            reasoning_effort=reasoning_effort,
+            model=data.model,
+            reasoning_effort=data.reasoning_effort,
             messages=[{
                 "role": "user",
                 "content": f"""Find the best move in the chess position represented by FEN {data.position.fen()}
@@ -284,13 +286,27 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
 
     Processing is stopped when we encounter Eof() event.
     """
-    data = Data(state=State.STARTED, position=None, version=1)
+    data = Data(state=State.STARTED, position=None, model='gpt-6-luna', reasoning_effort='low', version=1)
     while (event := await queue.get()) != Eof():
         logging.info("got an event %s", event)
 
         # handle events applicable to every state separately to avoid duplication
         if isinstance(event, Unknown):
             logging.info("could not parse UCI command %r: %s", event.input, event.reason)
+            continue
+        elif isinstance(event, SetOption):
+            if event.name == "model":
+                if event.value is not None:
+                    data = dataclasses.replace(data, model=event.value)
+                else:
+                    logging.info("`setoption name model` should have a value")
+            elif event.name == "reasoning_effort":
+                if event.value is not None:
+                    data = dataclasses.replace(data, reasoning_effort=event.value)
+                else:
+                    logging.info("`setoption name reasoning_effort` should have a value")
+            else:
+                logging.info("ignoring unsupported option %s", event.name)
             continue
         elif isinstance(event, IsReady):
             output("readyok")
@@ -329,7 +345,7 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
                             logging.info("ignoring `go` command without position")
                         else:
                             data = data.update(state=State.THINKING)
-                            tg.create_task(find_best_move(data, "gpt-6-luna", reasoning_effort="low", queue=queue))
+                            tg.create_task(find_best_move(data, queue=queue))
                     case _:
                         logging.info("ignoring unexpected event %s", event)
             case State.THINKING:
