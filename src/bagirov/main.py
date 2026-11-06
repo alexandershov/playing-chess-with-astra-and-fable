@@ -22,10 +22,7 @@ class State(enum.StrEnum):
     # initial state
     STARTED = enum.auto()
 
-    # we switch to WAITING_TO_PLAY after `uci`
-    WAITING_TO_PLAY = enum.auto()
-
-    # we're mostly in the PLAYING state between UCI commands `ucinewgame` (inclusive) and `quit` (exclusive)
+    # we're mostly in the PLAYING state between UCI commands `uci` (inclusive) and `quit` (exclusive)
     # 'mostly' because after receiving `go` command we transition into THINKING state
     PLAYING = enum.auto()
 
@@ -183,25 +180,32 @@ def parse_uci_command(s: str) -> Event:
             return Unknown(input=s, reason=f"unsupported UCI command: {s!r}")
 
 
-async def find_best_move(position: chess.Board, model: str) -> chess.Move:
+async def find_best_move(data: Data, model: str, reasoning_effort: str, queue: asyncio.Queue[Event]):
     """
     Ask LLM to find the best move in a given position using LLM `model`.
 
-    Can raise exceptions from litellm.acompletion.
     Requires that environment is set up with the relevant API keys (OPENAI_API_KEY/ANTHROPIC_API_KEY/etc)
+
+    On success put event LLMResponded into the queue.
+    On failure put event LLMErrored into the queue.
     """
-    response = await litellm.acompletion(
-        model=model,
-        message=[{
-            "role": "user",
-            "content": f"""Find the best move in the chess position represented by FEN {position.fen()}
-                       Return the move in UCI format.
-                       Don't call any tools, find the best move by yourself"""
-        }])
+    try:
+        response = await litellm.acompletion(
+            model=model,
+            reasoning_effort=reasoning_effort,
+            message=[{
+                "role": "user",
+                "content": f"""Find the best move in the chess position represented by FEN {data.position.fen()}
+                          Return the move in UCI format.
+                          Don't call any tools, find the best move by yourself"""
+            }])
+    except BaseException as exc:
+        await queue.put(LLMErrored(str(exc), data.version))
+        return
     # noinspection unresolved-references
     uci_move = response.choices[0].message.content
     assert uci_move is not None
-    return chess.Move.from_uci(uci_move)
+    await queue.put(LLMResponded(uci_move, data.version))
 
 
 async def aiter_stdin() -> AsyncGenerator[str, Any]:
@@ -260,7 +264,7 @@ async def amain() -> None:
     try:
         async with asyncio.TaskGroup() as tg:
             stdin_handler = tg.create_task(process_stdin(queue))
-            await process_queue(queue)
+            await process_queue(tg, queue)
 
             # we processed all events and can cancel stdin_handler task
             stdin_handler.cancel()
@@ -273,7 +277,7 @@ async def amain() -> None:
         raise
 
 
-async def process_queue(queue: asyncio.Queue[Event]) -> None:
+async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> None:
     """
     Process all events in a queue.
 
@@ -296,7 +300,31 @@ async def process_queue(queue: asyncio.Queue[Event]) -> None:
                     case Uci():
                         output("id name bagirov")
                         output("uciok")
-                        data = data.update(state=State.WAITING_TO_PLAY)
+                        data = data.update(state=State.PLAYING)
+                    case _:
+                        logging.info("ignoring unexpected event %s", event)
+            case State.PLAYING:
+                match event:
+                    case UciNewGame():
+                        data = data.update(position=None)
+                    case Position():
+                        # apply moves to the position
+                        position = event.position.copy()
+                        for move in event.moves:
+                            try:
+                                position.push(move)
+                            except chess.IllegalMoveError as exc:
+                                logging.info("ignoring position command %s because of illegal move: %s", event, exc)
+                                position = None
+                                break
+                        if position is not None:
+                            data = data.update(position=position)
+                    case Go():
+                        if data.position is None:
+                            logging.info("ignoring `go` command without position")
+                        else:
+                            data = data.update(state=State.THINKING)
+                            tg.create_task(find_best_move(data, "gpt-4o", reasoning_effort="low", queue=queue))
                     case _:
                         logging.info("ignoring unexpected event %s", event)
     logging.info("exiting")
