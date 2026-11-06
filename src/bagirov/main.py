@@ -1,3 +1,5 @@
+#!/usr/bin/env -S uv run
+
 import argparse
 import asyncio
 import dataclasses
@@ -199,7 +201,7 @@ async def find_best_move(data: Data, queue: asyncio.Queue[Event]):
             messages=[{
                 "role": "user",
                 "content": f"""Find the best move in the chess position represented by FEN {data.position.fen()}
-                          Return the move in UCI format.
+                          Return the move in UCI format (like e2e4).
                           Don't call any tools, find the best move by yourself"""
             }])
     except BaseException as exc:
@@ -320,6 +322,8 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
                 match event:
                     case Uci():
                         output("id name bagirov")
+                        output("option name model type string default gpt-6-luna")
+                        output("option name reasoning_effort type string default low")
                         output("uciok")
                         data = data.update(state=State.PLAYING)
                     case _:
