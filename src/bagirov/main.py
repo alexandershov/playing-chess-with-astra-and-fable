@@ -189,6 +189,7 @@ async def find_best_move(data: Data, model: str, reasoning_effort: str, queue: a
     On success put event LLMResponded into the queue.
     On failure put event LLMErrored into the queue.
     """
+    assert data.position is not None
     try:
         response = await litellm.acompletion(
             model=model,
