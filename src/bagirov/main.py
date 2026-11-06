@@ -235,6 +235,18 @@ def parse_args():
     return parser.parse_args()
 
 
+async def process_stdin(queue: asyncio.Queue[Event]):
+    """
+    Put UCI commands from stdin into the queue.
+    If UCI command could not be parsed then we put Unknown event into the queue.
+
+    If stdin reaches EOF, then we put Eof() event into the queue.
+    """
+    async for line in aiter_stdin():
+        await queue.put(parse_uci_command(line.removesuffix(os.linesep)))
+    await queue.put(Eof())
+
+
 async def amain() -> None:
     """
     UCI chess engine that uses LLM to play.
@@ -243,25 +255,31 @@ async def amain() -> None:
     """
     args = parse_args()
     logging.basicConfig(filename=args.log_path, level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    data = Data(state=State.STARTED, position=None, version=1)
+
     queue: asyncio.Queue[Event] = asyncio.Queue()
-    worker = asyncio.create_task(process_queue(data, queue))
     try:
-        async for line in aiter_stdin():
-            await queue.put(parse_uci_command(line.removesuffix(os.linesep)))
-        await queue.put(Eof())
+        async with asyncio.TaskGroup() as tg:
+            stdin_handler = tg.create_task(process_stdin(queue))
+            await process_queue(queue)
+
+            # we processed all events and can cancel stdin_handler task
+            stdin_handler.cancel()
+            try:
+                await stdin_handler
+            except asyncio.CancelledError:
+                pass
     except Exception:
         logging.exception('got an unexpected exception')
         raise
-    await worker
 
 
-async def process_queue(data: Data, queue: asyncio.Queue[Event]) -> None:
+async def process_queue(queue: asyncio.Queue[Event]) -> None:
     """
     Process all events in a queue.
 
     Processing is stopped when we encounter Eof() event.
     """
+    data = Data(state=State.STARTED, position=None, version=1)
     while (event := await queue.get()) != Eof():
         logging.info("got an event %s", event)
         if isinstance(event, Unknown):
