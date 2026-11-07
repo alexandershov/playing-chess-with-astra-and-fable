@@ -19,7 +19,7 @@ async def test_main():
     # check handling of `uci` command
     await write_line(process.stdin, "uci")
     assert (await read_line(process.stdout)) == "id name bagirov"
-    assert (await read_line(process.stdout)) == "option name model type string default gpt-6-luna"
+    assert (await read_line(process.stdout)) == "option name model type string default openai/gpt-6-luna"
     assert (await read_line(process.stdout)) == "option name reasoning_effort type string default low"
     assert (await read_line(process.stdout)) == "uciok"
 

@@ -13,6 +13,9 @@ from typing import Any, AsyncGenerator
 import chess
 import litellm
 
+DEFAULT_MODEL = 'openai/gpt-6-luna'
+DEFAULT_REASONING = 'low'
+
 logger = logging.getLogger(__name__)
 
 
@@ -295,7 +298,7 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
 
     Processing is stopped when we encounter Eof() event.
     """
-    data = Data(state=State.STARTED, position=None, model='gpt-6-luna', reasoning_effort='low', version=1)
+    data = Data(state=State.STARTED, position=None, model=DEFAULT_MODEL, reasoning_effort=DEFAULT_REASONING, version=1)
     while (event := await queue.get()) != Eof():
         logger.info("got an event %s", event)
 
@@ -329,8 +332,8 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
                 match event:
                     case Uci():
                         output("id name bagirov")
-                        output("option name model type string default gpt-6-luna")
-                        output("option name reasoning_effort type string default low")
+                        output(f"option name model type string default {DEFAULT_MODEL}")
+                        output(f"option name reasoning_effort type string default {DEFAULT_REASONING}")
                         output("uciok")
                         data = data.update(state=State.PLAYING)
                     case _:
