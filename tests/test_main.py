@@ -49,11 +49,12 @@ async def test_main():
     # checks move validity
     position.push_uci(second_uci_move)
 
-    # check that we exit cleanly
+    # check that we exit cleanly without garbage in stdout/stderr
     await write_line(process.stdin, "quit")
-    # TODO: check that there's nothing in stdout
-    return_code = await process.wait()
-    assert return_code == 0
+    stdout_data, stderr_data = await process.communicate()
+    assert not stdout_data
+    assert not stderr_data
+    assert process.returncode == 0
 
 
 async def read_line(reader: asyncio.StreamReader) -> str:
