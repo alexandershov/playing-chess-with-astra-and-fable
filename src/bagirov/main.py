@@ -13,6 +13,8 @@ from typing import Any, AsyncGenerator
 import chess
 import litellm
 
+logger = logging.getLogger(__name__)
+
 
 class State(enum.StrEnum):
     """
@@ -263,7 +265,11 @@ async def amain() -> None:
     Reads UCI commands from stdin and responds to stdout.
     """
     args = parse_args()
-    logging.basicConfig(filename=args.log_path, level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+
+    # setup logging
+    file_handler = logging.FileHandler(filename=args.log_path)
+    file_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    logger.addHandler(file_handler)
 
     queue: asyncio.Queue[Event] = asyncio.Queue()
     try:
@@ -278,7 +284,7 @@ async def amain() -> None:
             except asyncio.CancelledError:
                 pass
     except Exception:
-        logging.exception('got an unexpected exception')
+        logger.exception('got an unexpected exception')
         raise
 
 
@@ -290,25 +296,25 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
     """
     data = Data(state=State.STARTED, position=None, model='gpt-6-luna', reasoning_effort='low', version=1)
     while (event := await queue.get()) != Eof():
-        logging.info("got an event %s", event)
+        logger.info("got an event %s", event)
 
         # handle events applicable to every state separately to avoid duplication
         if isinstance(event, Unknown):
-            logging.info("could not parse UCI command %r: %s", event.input, event.reason)
+            logger.info("could not parse UCI command %r: %s", event.input, event.reason)
             continue
         elif isinstance(event, SetOption):
             if event.name == "model":
                 if event.value is not None:
                     data = dataclasses.replace(data, model=event.value)
                 else:
-                    logging.info("`setoption name model` should have a value")
+                    logger.info("`setoption name model` should have a value")
             elif event.name == "reasoning_effort":
                 if event.value is not None:
                     data = dataclasses.replace(data, reasoning_effort=event.value)
                 else:
-                    logging.info("`setoption name reasoning_effort` should have a value")
+                    logger.info("`setoption name reasoning_effort` should have a value")
             else:
-                logging.info("ignoring unsupported option %s", event.name)
+                logger.info("ignoring unsupported option %s", event.name)
             continue
         elif isinstance(event, IsReady):
             output("readyok")
@@ -327,7 +333,7 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
                         output("uciok")
                         data = data.update(state=State.PLAYING)
                     case _:
-                        logging.info("ignoring unexpected event %s", event)
+                        logger.info("ignoring unexpected event %s", event)
             case State.PLAYING:
                 match event:
                     case UciNewGame():
@@ -339,19 +345,19 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
                             try:
                                 position.push(move)
                             except chess.IllegalMoveError as exc:
-                                logging.info("ignoring position command %s because of illegal move: %s", event, exc)
+                                logger.info("ignoring position command %s because of illegal move: %s", event, exc)
                                 position = None
                                 break
                         if position is not None:
                             data = data.update(position=position)
                     case Go():
                         if data.position is None:
-                            logging.info("ignoring `go` command without position")
+                            logger.info("ignoring `go` command without position")
                         else:
                             data = data.update(state=State.THINKING)
                             tg.create_task(find_best_move(data, queue=queue))
                     case _:
-                        logging.info("ignoring unexpected event %s", event)
+                        logger.info("ignoring unexpected event %s", event)
             case State.THINKING:
                 match event:
                     case UciNewGame():
@@ -360,15 +366,15 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
                         output(f"bestmove {event.best_move}")
                         data = data.update(state=State.PLAYING)
                     case LLMErrored() if event.data_version == data.version:
-                        logging.info("exiting, LLM returned an error: %s", event.description)
+                        logger.info("exiting, LLM returned an error: %s", event.description)
                         data = data.update(state=State.QUIT)
                         break
                     case LLMErrored() | LLMResponded():
-                        logging.info("ignoring event %s: data version has changed", event)
+                        logger.info("ignoring event %s: data version has changed", event)
                     case _:
-                        logging.info("ignoring unexpected event %s", event)
+                        logger.info("ignoring unexpected event %s", event)
 
-    logging.info("exiting, data = %s", data)
+    logger.info("exiting, data = %s", data)
 
 
 def output(*args, **kwargs) -> None:

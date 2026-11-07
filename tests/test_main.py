@@ -2,6 +2,8 @@ import asyncio
 import asyncio.subprocess
 import os
 
+import chess
+
 
 async def test_main():
     """
@@ -24,6 +26,33 @@ async def test_main():
     # check handling of `isready` command
     await write_line(process.stdin, "isready")
     assert (await read_line(process.stdout)) == "readyok"
+
+    position = chess.Board()
+
+    # play couple of moves
+    await write_line(process.stdin, "ucinewgame")
+    await write_line(process.stdin, "position startpos moves")
+    await write_line(process.stdin, "go")
+    bestmove_prefix, first_uci_move = (await read_line(process.stdout)).split()
+    assert bestmove_prefix == "bestmove"
+
+    # checks move validity
+    position.push_uci(first_uci_move)
+
+    # make our move
+    position.push_uci("g8f6")
+
+    await write_line(process.stdin, f"position startpos moves {first_uci_move} g8f6")
+    await write_line(process.stdin, "go")
+    bestmove_prefix, second_uci_move = (await read_line(process.stdout)).split()
+    assert bestmove_prefix == "bestmove"
+    # checks move validity
+    position.push_uci(second_uci_move)
+
+    # check that we exit cleanly
+    await write_line(process.stdin, "quit")
+    return_code = await process.wait()
+    assert return_code == 0
 
 
 async def read_line(reader: asyncio.StreamReader) -> str:
