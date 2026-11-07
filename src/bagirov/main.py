@@ -276,7 +276,7 @@ async def amain() -> None:
     """
     args = parse_args()
 
-    # setup logging
+    # setup logging to a file
     file_handler = logging.FileHandler(filename=args.log_path)
     file_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
     logger.addHandler(file_handler)
@@ -310,7 +310,7 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
     while (event := await queue.get()) != Eof():
         logger.info("got an event %s", event)
 
-        # we handle events applicable to every state separately - to avoid duplication
+        # we handle events applicable to every state separately - to avoid code duplication
         if isinstance(event, Unknown):
             logger.info("could not parse UCI command %r: %s", event.input, event.reason)
             continue
@@ -366,6 +366,7 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
                         if ctx.position is None:
                             logger.info("ignoring `go` command without position")
                         else:
+                            # update ctx before starting a task, so version in LLMResponded/LLMErrored will match context version
                             ctx = ctx.versioned_update(state=State.THINKING)
                             tg.create_task(find_best_move(ctx, queue=queue))
                     case _:
@@ -382,7 +383,9 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
                         ctx = ctx.versioned_update(state=State.QUIT)
                         break
                     case LLMErrored() | LLMResponded():
-                        logger.info("ignoring event %s: context version has changed", event)
+                        # outdated event, version has changed
+                        logger.info("ignoring event %s: context version has changed, expected version %s, got %s",
+                                    event, event.context_version, ctx.version)
                     case _:
                         logger.info("ignoring unexpected event %s", event)
 
@@ -390,10 +393,12 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
 
 
 def output(*args, **kwargs) -> None:
+    """We need to flush so chess GUI will get our output quickly"""
     print(*args, **kwargs, flush=True)
 
 
 def main():
+    """We need sync wrapper over amain so we can specify it in `project.scripts` in pyproject.toml"""
     asyncio.run(amain())
 
 
