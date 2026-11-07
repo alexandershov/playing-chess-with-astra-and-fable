@@ -270,6 +270,7 @@ async def amain() -> None:
     file_handler = logging.FileHandler(filename=args.log_path)
     file_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
     logger.addHandler(file_handler)
+    logger.setLevel(logging.INFO)
 
     queue: asyncio.Queue[Event] = asyncio.Queue()
     try:
