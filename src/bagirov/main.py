@@ -14,6 +14,7 @@ from typing import Any, AsyncGenerator
 import chess
 # goddamn litellm makes an HTTP request at import time by default
 # LITELLM_LOCAL_MODEL_COST_MAP makes it stop doing it
+# https://docs.litellm.ai/docs/proxy/custom_model_cost_map#option-2-serve-your-own-cost-map
 os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"
 import litellm
 
