@@ -215,6 +215,7 @@ async def find_best_move(ctx: Context, queue: asyncio.Queue[Event]):
                           Don't call any external tools, find the best move by yourself""")
             }])
     except BaseException as exc:
+        logger.exception("got an exception during LLM call")
         await queue.put(LLMErrored(str(exc), ctx.version))
         return
     # noinspection unresolved-references
