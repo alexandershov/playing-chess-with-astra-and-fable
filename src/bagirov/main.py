@@ -285,6 +285,8 @@ async def amain() -> None:
     queue: asyncio.Queue[Event] = asyncio.Queue()
     try:
         async with asyncio.TaskGroup() as tg:
+            # since we create task in a TaskGroup, exceptions in process_stdin will
+            # bubble up and be logged in `except Exception` below. This is exactly what we want.
             stdin_handler = tg.create_task(process_stdin(queue))
             await process_queue(tg, queue)
 
