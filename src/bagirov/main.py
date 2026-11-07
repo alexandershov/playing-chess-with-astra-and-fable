@@ -47,7 +47,7 @@ class Data:
 
     `position` is set by UCI command `position` and reset by `ucinewgame`.
     `version` starts with 1 and is incremented when Data meaningfully changes.
-    UCI commands `isready` and `go` are the only commands that don't increment version.
+    UCI commands `setoption`, `isready` and `go` are the only commands that don't increment version.
     """
     state: State
     position: chess.Board | None
@@ -55,8 +55,8 @@ class Data:
     reasoning_effort: str
     version: int
 
-    def update(self, **kwargs) -> Data:
-        """Return new Data with the incremented version"""
+    def versioned_update(self, **kwargs) -> Data:
+        """Return new Data with the specified attributes and incremented version"""
         return dataclasses.replace(self, **kwargs, version=self.version + 1)
 
 
@@ -302,7 +302,7 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
     while (event := await queue.get()) != Eof():
         logger.info("got an event %s", event)
 
-        # handle events applicable to every state separately to avoid duplication
+        # we handle events applicable to every state separately - to avoid duplication
         if isinstance(event, Unknown):
             logger.info("could not parse UCI command %r: %s", event.input, event.reason)
             continue
@@ -324,7 +324,7 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
             output("readyok")
             continue
         elif isinstance(event, Quit):
-            data = data.update(state=State.QUIT)
+            data = data.versioned_update(state=State.QUIT)
             break
 
         match data.state:
@@ -335,13 +335,13 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
                         output(f"option name model type string default {DEFAULT_MODEL}")
                         output(f"option name reasoning_effort type string default {DEFAULT_REASONING_EFFORT}")
                         output("uciok")
-                        data = data.update(state=State.PLAYING)
+                        data = data.versioned_update(state=State.PLAYING)
                     case _:
                         logger.info("ignoring unexpected event %s", event)
             case State.PLAYING:
                 match event:
                     case UciNewGame():
-                        data = data.update(position=None)
+                        data = data.versioned_update(position=None)
                     case Position():
                         # apply moves to the position
                         position = event.position.copy()
@@ -353,25 +353,25 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
                                 position = None
                                 break
                         if position is not None:
-                            data = data.update(position=position)
+                            data = data.versioned_update(position=position)
                     case Go():
                         if data.position is None:
                             logger.info("ignoring `go` command without position")
                         else:
-                            data = data.update(state=State.THINKING)
+                            data = data.versioned_update(state=State.THINKING)
                             tg.create_task(find_best_move(data, queue=queue))
                     case _:
                         logger.info("ignoring unexpected event %s", event)
             case State.THINKING:
                 match event:
                     case UciNewGame():
-                        data = data.update(state=State.PLAYING, position=None)
+                        data = data.versioned_update(state=State.PLAYING, position=None)
                     case LLMResponded() if event.data_version == data.version:
                         output(f"bestmove {event.best_move}")
-                        data = data.update(state=State.PLAYING)
+                        data = data.versioned_update(state=State.PLAYING)
                     case LLMErrored() if event.data_version == data.version:
                         logger.info("exiting, LLM returned an error: %s", event.description)
-                        data = data.update(state=State.QUIT)
+                        data = data.versioned_update(state=State.QUIT)
                         break
                     case LLMErrored() | LLMResponded():
                         logger.info("ignoring event %s: data version has changed", event)
