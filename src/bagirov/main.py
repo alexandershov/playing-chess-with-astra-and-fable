@@ -214,7 +214,7 @@ async def find_best_move(ctx: Context, queue: asyncio.Queue[Event]):
                           Return the move in UCI format (like e2e4).
                           Don't call any external tools, find the best move by yourself""")
             }])
-    except BaseException as exc:
+    except Exception as exc:
         logger.exception("got an exception during LLM call")
         await queue.put(LLMErrored(str(exc), ctx.version))
         return
