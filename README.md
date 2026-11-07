@@ -11,7 +11,7 @@ Run UCI engine with:
 uv run bagirov
 ```
 
-It requires envvar `OPENAI_API_KEY` to be set.
+It requires envvar `OPENAI_API_KEY/ANTHROPIC_API_KEY` to be set.
 
 ## Tests
 Run tests with:
