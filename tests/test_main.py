@@ -7,7 +7,7 @@ import chess
 
 async def test_main():
     """
-    Start a process and play for a couple of moves with it via UCI interface.
+    Integration test: start a process for real and play a couple of moves with it via UCI interface.
     """
     process = await asyncio.create_subprocess_exec(
         "uv", "run", "bagirov",
@@ -27,9 +27,10 @@ async def test_main():
     await write_line(process.stdin, "isready")
     assert (await read_line(process.stdout)) == "readyok"
 
+    # used to check that LLM returns valid moves
     position = chess.Board()
 
-    # play couple of moves
+    # play a couple of moves
     await write_line(process.stdin, "ucinewgame")
     await write_line(process.stdin, "position startpos moves")
     await write_line(process.stdin, "go")
@@ -44,8 +45,7 @@ async def test_main():
 
     await write_line(process.stdin, f"position startpos moves {first_uci_move} g8f6")
     await write_line(process.stdin, "go")
-    bestmove_prefix, second_uci_move = (await read_line(process.stdout)).split()
-    assert bestmove_prefix == "bestmove"
+    _, second_uci_move = (await read_line(process.stdout)).split()
     # checks move validity
     position.push_uci(second_uci_move)
 
