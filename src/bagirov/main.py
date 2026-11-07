@@ -228,24 +228,25 @@ async def aiter_stdin() -> AsyncGenerator[str, Any]:
     """
     Asynchronuously read lines from stdin.
 
-    Stdin is expected to contain utf-8 lines.
-    In case if lines are not valid utf-8 they'll be decoded into string using errors='backslashreplace'.
+    Stdin is expected to contain utf-8 encoding lines.
+    In case if lines are not valid utf-8 they'll be decoded using errors='backslashreplace'.
 
     Returned lines end with the line separator (e.g. "\n")
     """
     reader = asyncio.StreamReader()
     protocol = asyncio.StreamReaderProtocol(reader)
     await asyncio.get_running_loop().connect_read_pipe(lambda: protocol, sys.stdin)
-    try:
-        while True:
+    while True:
+        try:
             line = await reader.readuntil(os.linesep.encode('utf-8'))
+        except asyncio.IncompleteReadError as exc:
+            if exc.partial == b"":
+                # we got an EOF, just return
+                return
+            # should never happen
+            raise
+        else:
             yield line.decode('utf-8', errors='backslashreplace')
-    except asyncio.IncompleteReadError as exc:
-        if exc.partial == b"":
-            # we got an EOF, just return
-            return
-        # should never happen
-        raise
 
 
 def parse_args():
