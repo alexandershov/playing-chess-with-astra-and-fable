@@ -14,9 +14,9 @@ Goals:
 
 ## 2026-11-07
 Goals:
-*✅`[done in 1h 46m]`Tests (both automatic and manual, specify options via GUI) `[1h]`
+* ✅`[done in 1h 46m]` Tests (both automatic and manual, specify options via GUI) `[1h]`
   * See [tests.md](./design/tests.md) for more details. 
-* Clean up code `[30m]`
+* ⏳`[started at 15:04]` Clean up code `[30m]`
   * Get rid of litellm http call at import time
 
 ## 2026-11-06

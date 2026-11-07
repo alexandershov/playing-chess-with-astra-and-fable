@@ -51,6 +51,7 @@ async def test_main():
 
     # check that we exit cleanly
     await write_line(process.stdin, "quit")
+    # TODO: check that there's nothing in stdout
     return_code = await process.wait()
     assert return_code == 0
 
