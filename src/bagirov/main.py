@@ -41,12 +41,12 @@ class State(enum.StrEnum):
 
 
 @dataclass(frozen=True)
-class Data:
+class Context:
     """
-    Represents current data of our engine.
+    Represents current context of our engine.
 
     `position` is set by UCI command `position` and reset by `ucinewgame`.
-    `version` starts with 1 and is incremented when Data meaningfully changes.
+    `version` starts with 1 and is incremented when Context meaningfully changes.
     UCI commands `setoption`, `isready` and `go` are the only commands that don't increment version.
     """
     state: State
@@ -55,8 +55,8 @@ class Data:
     reasoning_effort: str
     version: int
 
-    def versioned_update(self, **kwargs) -> Data:
-        """Return new Data with the specified attributes and incremented version"""
+    def versioned_update(self, **kwargs) -> Context:
+        """Return new Context with the specified attributes and incremented version"""
         return dataclasses.replace(self, **kwargs, version=self.version + 1)
 
 
@@ -116,14 +116,14 @@ class LLMResponded(Event):
     best_move is in UCI format, e.g. "e2e4".
     """
     best_move: str
-    data_version: int
+    context_version: int
 
 
 @dataclass(frozen=True)
 class LLMErrored(Event):
     """LLM responded with an error at the given version."""
     description: str
-    data_version: int
+    context_version: int
 
 
 @dataclass(frozen=True)
@@ -192,7 +192,7 @@ def parse_uci_command(s: str) -> Event:
             return Unknown(input=s, reason=f"unsupported UCI command: {s!r}")
 
 
-async def find_best_move(data: Data, queue: asyncio.Queue[Event]):
+async def find_best_move(ctx: Context, queue: asyncio.Queue[Event]):
     """
     Ask LLM to find the best move.
 
@@ -201,24 +201,24 @@ async def find_best_move(data: Data, queue: asyncio.Queue[Event]):
     On success put event LLMResponded into the queue.
     On failure put event LLMErrored into the queue.
     """
-    assert data.position is not None
+    assert ctx.position is not None
     try:
         response = await litellm.acompletion(
-            model=data.model,
-            reasoning_effort=data.reasoning_effort,
+            model=ctx.model,
+            reasoning_effort=ctx.reasoning_effort,
             messages=[{
                 "role": "user",
-                "content": f"""Find the best move in the chess position represented by FEN {data.position.fen()}
+                "content": f"""Find the best move in the chess position represented by FEN {ctx.position.fen()}
                           Return the move in UCI format (like e2e4).
                           Don't call any tools, find the best move by yourself"""
             }])
     except BaseException as exc:
-        await queue.put(LLMErrored(str(exc), data.version))
+        await queue.put(LLMErrored(str(exc), ctx.version))
         return
     # noinspection unresolved-references
     uci_move = response.choices[0].message.content
     assert uci_move is not None
-    await queue.put(LLMResponded(uci_move, data.version))
+    await queue.put(LLMResponded(uci_move, ctx.version))
 
 
 async def aiter_stdin() -> AsyncGenerator[str, Any]:
@@ -301,8 +301,8 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
 
     Processing is stopped when we encounter Eof() event.
     """
-    data = Data(state=State.STARTED, position=None, model=DEFAULT_MODEL, reasoning_effort=DEFAULT_REASONING_EFFORT,
-                version=1)
+    ctx = Context(state=State.STARTED, position=None, model=DEFAULT_MODEL, reasoning_effort=DEFAULT_REASONING_EFFORT,
+                  version=1)
     while (event := await queue.get()) != Eof():
         logger.info("got an event %s", event)
 
@@ -313,12 +313,12 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
         elif isinstance(event, SetOption):
             if event.name == "model":
                 if event.value is not None:
-                    data = dataclasses.replace(data, model=event.value)
+                    ctx = dataclasses.replace(ctx, model=event.value)
                 else:
                     logger.info("`setoption name model` should have a value")
             elif event.name == "reasoning_effort":
                 if event.value is not None:
-                    data = dataclasses.replace(data, reasoning_effort=event.value)
+                    ctx = dataclasses.replace(ctx, reasoning_effort=event.value)
                 else:
                     logger.info("`setoption name reasoning_effort` should have a value")
             else:
@@ -328,10 +328,10 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
             output("readyok")
             continue
         elif isinstance(event, Quit):
-            data = data.versioned_update(state=State.QUIT)
+            ctx = ctx.versioned_update(state=State.QUIT)
             break
 
-        match data.state:
+        match ctx.state:
             case State.STARTED:
                 match event:
                     case Uci():
@@ -339,13 +339,13 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
                         output(f"option name model type string default {DEFAULT_MODEL}")
                         output(f"option name reasoning_effort type string default {DEFAULT_REASONING_EFFORT}")
                         output("uciok")
-                        data = data.versioned_update(state=State.PLAYING)
+                        ctx = ctx.versioned_update(state=State.PLAYING)
                     case _:
                         logger.info("ignoring unexpected event %s", event)
             case State.PLAYING:
                 match event:
                     case UciNewGame():
-                        data = data.versioned_update(position=None)
+                        ctx = ctx.versioned_update(position=None)
                     case Position():
                         # apply moves to the position
                         position = event.position.copy()
@@ -357,32 +357,32 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
                                 position = None
                                 break
                         if position is not None:
-                            data = data.versioned_update(position=position)
+                            ctx = ctx.versioned_update(position=position)
                     case Go():
-                        if data.position is None:
+                        if ctx.position is None:
                             logger.info("ignoring `go` command without position")
                         else:
-                            data = data.versioned_update(state=State.THINKING)
-                            tg.create_task(find_best_move(data, queue=queue))
+                            ctx = ctx.versioned_update(state=State.THINKING)
+                            tg.create_task(find_best_move(ctx, queue=queue))
                     case _:
                         logger.info("ignoring unexpected event %s", event)
             case State.THINKING:
                 match event:
                     case UciNewGame():
-                        data = data.versioned_update(state=State.PLAYING, position=None)
-                    case LLMResponded() if event.data_version == data.version:
+                        ctx = ctx.versioned_update(state=State.PLAYING, position=None)
+                    case LLMResponded() if event.context_version == ctx.version:
                         output(f"bestmove {event.best_move}")
-                        data = data.versioned_update(state=State.PLAYING)
-                    case LLMErrored() if event.data_version == data.version:
+                        ctx = ctx.versioned_update(state=State.PLAYING)
+                    case LLMErrored() if event.context_version == ctx.version:
                         logger.info("exiting, LLM returned an error: %s", event.description)
-                        data = data.versioned_update(state=State.QUIT)
+                        ctx = ctx.versioned_update(state=State.QUIT)
                         break
                     case LLMErrored() | LLMResponded():
-                        logger.info("ignoring event %s: data version has changed", event)
+                        logger.info("ignoring event %s: context version has changed", event)
                     case _:
                         logger.info("ignoring unexpected event %s", event)
 
-    logger.info("exiting, data = %s", data)
+    logger.info("exiting, context = %s", ctx)
 
 
 def output(*args, **kwargs) -> None:
