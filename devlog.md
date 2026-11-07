@@ -11,6 +11,13 @@ Goals:
   * ✅ Put it all together (handle setoption for LLM model name)
   * Tests (both automatic and manual, specify options via GUI)
 
+## 2026-11-07
+Goals:
+* ⏳`[started at 12:29]`Tests (both automatic and manual, specify options via GUI) `[1h]`
+  * See [tests.md](./design/tests.md) for more details. 
+* Clean up code `[30m]`
+  * Get rid of litellm http call at import time
+
 ## 2026-11-06
 * ✅`[done in 31m]` Put it all together (and handle setoption for LLM model name) `[1h]`
 

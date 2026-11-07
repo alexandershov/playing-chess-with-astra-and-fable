@@ -1,4 +1,4 @@
 from bagirov import main
 
-def test_main():
+async def test_main():
     assert main is not None
