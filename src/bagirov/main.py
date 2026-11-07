@@ -62,7 +62,7 @@ class Data:
 
 class Event:
     """
-    Base class for all input events.
+    Base class for all events.
     It's used both for the UCI commands and for internal events (e.g. if LLM has responded).
 
     See https://www.wbec-ridderkerk.nl/html/UCIProtocol.html for the description of UCI protocol
@@ -71,29 +71,29 @@ class Event:
 
 @dataclass(frozen=True)
 class Uci(Event):
-    """Represents "uci" UCI command"""
+    """Represents `uci` UCI command"""
 
 
 @dataclass(frozen=True)
 class SetOption(Event):
-    """Represents "setoption" UCI command"""
+    """Represents `setoption` UCI command. Value is optional - according to UCI protocol."""
     name: str
     value: str | None
 
 
 @dataclass(frozen=True)
 class IsReady(Event):
-    """Represents "isready" UCI command"""
+    """Represents `isready` UCI command"""
 
 
 @dataclass(frozen=True)
 class UciNewGame(Event):
-    """Represents "ucinewgame" UCI command"""
+    """Represents `ucinewgame` UCI command"""
 
 
 @dataclass(frozen=True)
 class Position(Event):
-    """Represents "position" UCI command"""
+    """Represents `position` UCI command"""
     position: chess.Board
     moves: list[chess.Move]
 
@@ -101,36 +101,39 @@ class Position(Event):
 @dataclass(frozen=True)
 class Go(Event):
     """
-    Represents "go" UCI command.
+    Represents `go` UCI command.
 
-    All arguments in "go" command are ignored.
-    E.g. command "go wtime 299000 btime 300000 winc 1000 binc 1000 movestogo 40" is represented by
+    All arguments in `go` command are ignored.
+    E.g. command `go wtime 299000 btime 300000 winc 1000 binc 1000 movestogo 40` is represented by
     just Go() losing all information about wtime/btime/etc - we don't use this information.
     """
 
 
 @dataclass(frozen=True)
 class LLMResponded(Event):
-    """LLM responded with the best move at the given version."""
+    """
+    LLM played the best_move at the given version.
+    best_move is in UCI format, e.g. "e2e4".
+    """
     best_move: str
     data_version: int
 
 
 @dataclass(frozen=True)
 class LLMErrored(Event):
-    """LLM responded with the error at the given version."""
+    """LLM responded with an error at the given version."""
     description: str
     data_version: int
 
 
 @dataclass(frozen=True)
 class Quit(Event):
-    """Represents "quit" UCI command"""
+    """Represents `quit` UCI command"""
 
 
 @dataclass(frozen=True)
 class Eof(Event):
-    """Artificial event that is generated when we got eof from stdin"""
+    """Artificial event that is generated when we get EOF in stdin"""
 
 
 @dataclass(frozen=True)
@@ -298,7 +301,8 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
 
     Processing is stopped when we encounter Eof() event.
     """
-    data = Data(state=State.STARTED, position=None, model=DEFAULT_MODEL, reasoning_effort=DEFAULT_REASONING_EFFORT, version=1)
+    data = Data(state=State.STARTED, position=None, model=DEFAULT_MODEL, reasoning_effort=DEFAULT_REASONING_EFFORT,
+                version=1)
     while (event := await queue.get()) != Eof():
         logger.info("got an event %s", event)
 
