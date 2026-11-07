@@ -7,6 +7,7 @@ import enum
 import logging
 import os
 import sys
+import textwrap
 from dataclasses import dataclass
 from typing import Any, AsyncGenerator
 
@@ -208,9 +209,10 @@ async def find_best_move(ctx: Context, queue: asyncio.Queue[Event]):
             reasoning_effort=ctx.reasoning_effort,
             messages=[{
                 "role": "user",
-                "content": f"""Find the best move in the chess position represented by FEN {ctx.position.fen()}
+                "content": textwrap.dedent(f"""
+                          Find the best move in the chess position represented by FEN {ctx.position.fen()}
                           Return the move in UCI format (like e2e4).
-                          Don't call any tools, find the best move by yourself"""
+                          Don't call any external tools, find the best move by yourself""")
             }])
     except BaseException as exc:
         await queue.put(LLMErrored(str(exc), ctx.version))
