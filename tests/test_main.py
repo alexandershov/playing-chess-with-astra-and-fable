@@ -1,4 +1,40 @@
-from bagirov import main
+import asyncio
+import asyncio.subprocess
+import os
+
 
 async def test_main():
-    assert main is not None
+    """
+    Start a process and play for a couple of moves with it via UCI interface.
+    """
+    process = await asyncio.create_subprocess_exec(
+        "uv", "run", "bagirov",
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE)
+    assert process.stdin is not None
+    assert process.stdout is not None
+
+    # check handling of `uci` command
+    await write_line(process.stdin, "uci")
+    assert (await read_line(process.stdout)) == "id name bagirov"
+    assert (await read_line(process.stdout)) == "option name model type string default gpt-6-luna"
+    assert (await read_line(process.stdout)) == "option name reasoning_effort type string default low"
+    assert (await read_line(process.stdout)) == "uciok"
+
+    # check handling of `isready` command
+    await write_line(process.stdin, "isready")
+    assert (await read_line(process.stdout)) == "readyok"
+
+
+async def read_line(reader: asyncio.StreamReader) -> str:
+    """Read one line, returned line doesn't contain line separator"""
+    line = await reader.readuntil(os.linesep.encode("utf-8"))
+    return line.decode("utf-8").removesuffix(os.linesep)
+
+
+async def write_line(writer: asyncio.StreamWriter, line: str) -> None:
+    """
+    Write a line to writer. Line should not contain line separator, it will be added automatically.
+    """
+    writer.write(f"{line}{os.linesep}".encode("utf-8"))
+    await writer.drain()
