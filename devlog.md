@@ -8,6 +8,7 @@ Goals:
 ## 2026-11-13
 Goals:
 * ⏳`[started at 20:21]` Pass context during the game `[1h]`
+  * See [context_and_analysis.md](./design/context_and_analysis.md)
 
 ## Week of 2026-11-01 -- 2026-11-07
 Goals:

@@ -9,9 +9,10 @@ import os
 import sys
 import textwrap
 from dataclasses import dataclass
-from typing import Any, AsyncGenerator
+from typing import Any, AsyncGenerator, TypedDict
 
 import chess
+
 # goddamn litellm makes an HTTP request at import time by default
 # LITELLM_LOCAL_MODEL_COST_MAP makes it stop doing it
 # https://docs.litellm.ai/docs/proxy/custom_model_cost_map#option-2-serve-your-own-cost-map
@@ -45,6 +46,12 @@ class State(enum.StrEnum):
     QUIT = enum.auto()
 
 
+class Message(TypedDict):
+    """Represents a message in LLM conversation"""
+    role: str
+    content: str
+
+
 @dataclass(frozen=True)
 class Context:
     """
@@ -56,6 +63,9 @@ class Context:
     """
     state: State
     position: chess.Board | None
+    # TODO: rename to messages
+    # TODO: make a tuple out of it
+    conversation: list[Message]
     model: str
     reasoning_effort: str
     version: int
@@ -211,13 +221,7 @@ async def find_best_move(ctx: Context, queue: asyncio.Queue[Event]):
         response = await litellm.acompletion(
             model=ctx.model,
             reasoning_effort=ctx.reasoning_effort,
-            messages=[{
-                "role": "user",
-                "content": textwrap.dedent(f"""
-                          Find the best move in the chess position represented by FEN {ctx.position.fen()}
-                          Return the move in UCI format (like e2e4).
-                          Don't call any external tools, find the best move by yourself""")
-            }])
+            messages=ctx.conversation)
     except Exception as exc:
         logger.exception("got an exception during LLM call")
         await queue.put(LLMErrored(str(exc), ctx.version))
@@ -305,13 +309,54 @@ async def amain() -> None:
         raise
 
 
+def _continued_conversation(ctx: Context) -> list[Message]:
+    """
+    Adds messages to the ctx.conversation.
+    On a high level conversation looks like this:
+    * `[system]` Let's play chess, respond with uci move ...
+    * `[user]` Position FEN is {fen}, I've played the move {uci}
+    * `[user]` your move, position FEN is {fen}
+    * `[assistant]` e7e5
+    * `[user]` Position FEN is {fen}, I've played the move {uci}
+    * `[user]` your move, position FEN is {fen}
+    * `[assistant]` g8F6
+    """
+    assert ctx.position is not None
+
+    if not ctx.conversation:
+        # new game, let's add system instructions to the conversation
+        conversation = [{
+            "role": "system",
+            "content": textwrap.dedent(
+                """
+                You will play a game of chess with the user.
+                You will be asked to find the best move in the specific positions.
+                Return the move in UCI format (like e2e4).
+                Don't call any external tools, find the best move by yourself""")
+        }]
+    else:
+        # making a copy of conversation, so everything is immutable
+        conversation = list(ctx.conversation)
+
+    if ctx.position.move_stack:
+        # we have a user move, let's add it to the conversation
+        position = ctx.position.copy()
+        last_move = position.pop()
+        conversation.append(
+            {"role": "user", "content": f"position FEN is {position.fen()}, I've played the move {last_move.uci()}"})
+    conversation.append({"role": "user", "content": f"your move, position FEN is {ctx.position.fen()}"})
+
+    return conversation
+
+
 async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> None:
     """
     Process all events in a queue.
 
     Processing is stopped when we encounter Eof() event.
     """
-    ctx = Context(state=State.STARTED, position=None, model=DEFAULT_MODEL, reasoning_effort=DEFAULT_REASONING_EFFORT,
+    ctx = Context(state=State.STARTED, position=None, conversation=[], model=DEFAULT_MODEL,
+                  reasoning_effort=DEFAULT_REASONING_EFFORT,
                   version=1)
     while (event := await queue.get()) != Eof():
         logger.info("got an event %s", event)
@@ -355,7 +400,7 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
             case State.PLAYING:
                 match event:
                     case UciNewGame():
-                        ctx = ctx.versioned_update(position=None)
+                        ctx = ctx.versioned_update(position=None, conversation=[])
                     case Position():
                         # apply moves to the position
                         position = event.position.copy()
@@ -373,17 +418,22 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
                             logger.info("ignoring `go` command without position")
                         else:
                             # update ctx before starting a task, so version in LLMResponded/LLMErrored will match context version
-                            ctx = ctx.versioned_update(state=State.THINKING)
+                            ctx = ctx.versioned_update(
+                                state=State.THINKING,
+                                conversation=_continued_conversation(ctx))
                             tg.create_task(find_best_move(ctx, queue=queue))
                     case _:
                         logger.info("ignoring unexpected event %s", event)
             case State.THINKING:
                 match event:
                     case UciNewGame():
-                        ctx = ctx.versioned_update(state=State.PLAYING, position=None)
+                        ctx = ctx.versioned_update(state=State.PLAYING, position=None, conversation=[])
                     case LLMResponded() if event.context_version == ctx.version:
                         output(f"bestmove {event.best_move}")
-                        ctx = ctx.versioned_update(state=State.PLAYING)
+                        ctx = ctx.versioned_update(
+                            state=State.PLAYING,
+                            conversation=[*ctx.conversation, {"role": "assistant", "content": event.best_move}]
+                        )
                     case LLMErrored() if event.context_version == ctx.version:
                         logger.info("exiting, LLM returned an error: %s", event.description)
                         ctx = ctx.versioned_update(state=State.QUIT)
