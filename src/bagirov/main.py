@@ -63,8 +63,7 @@ class Context:
     """
     state: State
     position: chess.Board | None
-    # TODO: make a tuple out of it
-    conversation: list[Message]
+    conversation: tuple[Message]
     model: str
     reasoning_effort: str
     version: int
@@ -334,7 +333,6 @@ def _continued_conversation(ctx: Context) -> list[Message]:
                 Don't call any external tools, find the best move by yourself""")
         }]
     else:
-        # making a copy of conversation, so everything is immutable
         conversation = list(ctx.conversation)
 
     if ctx.position.move_stack:
@@ -345,7 +343,7 @@ def _continued_conversation(ctx: Context) -> list[Message]:
             {"role": "user", "content": f"position FEN is {position.fen()}, I've played the move {last_move.uci()}"})
     conversation.append({"role": "user", "content": f"your move, position FEN is {ctx.position.fen()}"})
 
-    return conversation
+    return tuple(conversation)
 
 
 async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> None:
@@ -354,7 +352,7 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
 
     Processing is stopped when we encounter Eof() event.
     """
-    ctx = Context(state=State.STARTED, position=None, conversation=[], model=DEFAULT_MODEL,
+    ctx = Context(state=State.STARTED, position=None, conversation=(), model=DEFAULT_MODEL,
                   reasoning_effort=DEFAULT_REASONING_EFFORT,
                   version=1)
     while (event := await queue.get()) != Eof():
@@ -399,7 +397,7 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
             case State.PLAYING:
                 match event:
                     case UciNewGame():
-                        ctx = ctx.versioned_update(position=None, conversation=[])
+                        ctx = ctx.versioned_update(position=None, conversation=())
                     case Position():
                         # apply moves to the position
                         position = event.position.copy()
@@ -426,13 +424,12 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
             case State.THINKING:
                 match event:
                     case UciNewGame():
-                        ctx = ctx.versioned_update(state=State.PLAYING, position=None, conversation=[])
+                        ctx = ctx.versioned_update(state=State.PLAYING, position=None, conversation=())
                     case LLMResponded() if event.context_version == ctx.version:
                         output(f"bestmove {event.best_move}")
                         ctx = ctx.versioned_update(
                             state=State.PLAYING,
-                            conversation=[*ctx.conversation, {"role": "assistant", "content": event.best_move}]
-                        )
+                            conversation=(*ctx.conversation, {"role": "assistant", "content": event.best_move}))
                     case LLMErrored() if event.context_version == ctx.version:
                         logger.info("exiting, LLM returned an error: %s", event.description)
                         ctx = ctx.versioned_update(state=State.QUIT)
