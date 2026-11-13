@@ -1,5 +1,14 @@
 # devlog
 
+## Week of 2026-11-08 -- 2026-11-14
+Goals:
+* Pass context during the game
+* Support post-game analysis
+
+## 2026-11-13
+Goals:
+* ⏳`[started at 20:21]` Pass context during the game `[1h]`
+
 ## Week of 2026-11-01 -- 2026-11-07
 Goals:
 * Implement clean version without passing context and post-game analysis
