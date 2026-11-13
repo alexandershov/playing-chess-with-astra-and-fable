@@ -63,7 +63,6 @@ class Context:
     """
     state: State
     position: chess.Board | None
-    # TODO: rename to messages
     # TODO: make a tuple out of it
     conversation: list[Message]
     model: str
