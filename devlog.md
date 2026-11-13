@@ -2,12 +2,12 @@
 
 ## Week of 2026-11-08 -- 2026-11-14
 Goals:
-* Pass context during the game
+* ✅ Pass context during the game
 * Support post-game analysis
 
 ## 2026-11-13
 Goals:
-* ⏳`[started at 20:21]` Pass context during the game `[1h]`
+* ✅`[done in 1h 5m]` Pass context during the game `[1h]`
   * See [context_and_analysis.md](./design/context_and_analysis.md)
 
 ## Week of 2026-11-01 -- 2026-11-07
