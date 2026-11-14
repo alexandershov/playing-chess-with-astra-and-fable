@@ -25,6 +25,18 @@ DEFAULT_REASONING_EFFORT = 'low'
 logger = logging.getLogger(__name__)
 
 
+SYSTEM_INSTRUCTIONS: Message = {
+    "role": "system",
+    "content": textwrap.dedent(
+        """
+        You will play a game of chess with the user.
+        You will be asked to find the best move in the specific positions.
+        Return the move in UCI format (like e2e4).
+        Don't call any external tools, find the best move by yourself""")
+}
+
+
+
 class State(enum.StrEnum):
     """
     State in our FSM.
@@ -322,19 +334,7 @@ def _continued_conversation(ctx: Context) -> tuple[Message]:
     """
     assert ctx.position is not None
 
-    if not ctx.conversation:
-        # new game, let's add system instructions to the conversation
-        conversation: list[Message] = [{
-            "role": "system",
-            "content": textwrap.dedent(
-                """
-                You will play a game of chess with the user.
-                You will be asked to find the best move in the specific positions.
-                Return the move in UCI format (like e2e4).
-                Don't call any external tools, find the best move by yourself""")
-        }]
-    else:
-        conversation = list(ctx.conversation)
+    conversation = list(ctx.conversation)
 
     if ctx.position.move_stack:
         # we have a user move, let's add it to the conversation
@@ -353,7 +353,7 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
 
     Processing is stopped when we encounter Eof() event.
     """
-    ctx = Context(state=State.STARTED, position=None, conversation=(), model=DEFAULT_MODEL,
+    ctx = Context(state=State.STARTED, position=None, conversation=(SYSTEM_INSTRUCTIONS,), model=DEFAULT_MODEL,
                   reasoning_effort=DEFAULT_REASONING_EFFORT,
                   version=1)
     while (event := await queue.get()) != Eof():
@@ -398,7 +398,7 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
             case State.PLAYING:
                 match event:
                     case UciNewGame():
-                        ctx = ctx.versioned_update(position=None, conversation=())
+                        ctx = ctx.versioned_update(position=None, conversation=(SYSTEM_INSTRUCTIONS,))
                     case Position():
                         # apply moves to the position
                         position = event.position.copy()
@@ -425,7 +425,7 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
             case State.THINKING:
                 match event:
                     case UciNewGame():
-                        ctx = ctx.versioned_update(state=State.PLAYING, position=None, conversation=())
+                        ctx = ctx.versioned_update(state=State.PLAYING, position=None, conversation=(SYSTEM_INSTRUCTIONS,))
                     case LLMResponded() if event.context_version == ctx.version:
                         output(f"bestmove {event.best_move}")
                         ctx = ctx.versioned_update(
