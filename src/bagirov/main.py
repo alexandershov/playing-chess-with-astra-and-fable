@@ -48,7 +48,7 @@ class State(enum.StrEnum):
 
 class Message(TypedDict):
     """Represents a message in LLM conversation"""
-    role: str
+    role: str  # e.g system/user/assistant
     content: str
 
 
@@ -308,7 +308,7 @@ async def amain() -> None:
         raise
 
 
-def _continued_conversation(ctx: Context) -> list[Message]:
+def _continued_conversation(ctx: Context) -> tuple[Message]:
     """
     Adds messages to the ctx.conversation.
     On a high level conversation looks like this:
@@ -324,7 +324,7 @@ def _continued_conversation(ctx: Context) -> list[Message]:
 
     if not ctx.conversation:
         # new game, let's add system instructions to the conversation
-        conversation = [{
+        conversation: list[Message] = [{
             "role": "system",
             "content": textwrap.dedent(
                 """
