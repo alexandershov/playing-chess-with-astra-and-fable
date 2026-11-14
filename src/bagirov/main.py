@@ -63,7 +63,7 @@ class Context:
     """
     state: State
     position: chess.Board | None
-    conversation: tuple[Message]
+    conversation: tuple[Message, ...]
     model: str
     reasoning_effort: str
     version: int
