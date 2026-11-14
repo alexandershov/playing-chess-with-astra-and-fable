@@ -215,6 +215,7 @@ async def find_best_move(ctx: Context, queue: asyncio.Queue[Event]):
     On failure put event LLMErrored into the queue.
     """
     assert ctx.position is not None
+    logger.info("conversation with LLM: %s", ctx.conversation)
     try:
         response = await litellm.acompletion(
             model=ctx.model,
