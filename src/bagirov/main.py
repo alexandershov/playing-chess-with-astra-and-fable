@@ -4,11 +4,14 @@ import argparse
 import asyncio
 import dataclasses
 import enum
+import json
 import logging
 import os
 import sys
 import textwrap
+import uuid
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, AsyncGenerator, TypedDict
 
 import chess
@@ -24,17 +27,15 @@ DEFAULT_REASONING_EFFORT = 'low'
 
 logger = logging.getLogger(__name__)
 
-
 SYSTEM_INSTRUCTIONS: Message = {
     "role": "system",
     "content": textwrap.dedent(
-        """
+        """\
         You will play a game of chess with the user.
         You will be asked to find the best move in the specific positions.
         Return the move in UCI format (like e2e4).
         Don't call any external tools, find the best move by yourself""")
 }
-
 
 
 class State(enum.StrEnum):
@@ -79,6 +80,8 @@ class Context:
     model: str
     reasoning_effort: str
     version: int
+    # json representation of conversation is saved to this path after every successful LLM response
+    save_conversation_to: Path
 
     def versioned_update(self, **kwargs) -> Context:
         """Return new Context with the specified attributes and incremented version"""
@@ -272,6 +275,13 @@ def parse_args():
     """Parse command line arguments"""
     parser = argparse.ArgumentParser()
     parser.add_argument('--log-path', default='bagirov.log')
+    parser.add_argument('--save-conversation-to', default='conversations/{id}.json',
+                        help="""
+                        Save conversation to the given file.
+                        File will be overwritten.
+                        `{id}` in the path will be replaced by random id.
+                        Specify `/dev/null` if you don't want to save conversation.
+                        """)
     return parser.parse_args()
 
 
@@ -307,7 +317,13 @@ async def amain() -> None:
             # since we create task in a TaskGroup, exceptions in process_stdin will
             # bubble up and be logged in `except Exception` below. This is exactly what we want.
             stdin_handler = tg.create_task(process_stdin(queue))
-            await process_queue(tg, queue)
+
+            save_conversation_to = Path(args.save_conversation_to.format(id=str(uuid.uuid4())))
+            ctx = Context(state=State.STARTED, position=None, conversation=(SYSTEM_INSTRUCTIONS,),
+                          model=DEFAULT_MODEL, reasoning_effort=DEFAULT_REASONING_EFFORT,
+                          version=1,
+                          save_conversation_to=save_conversation_to)
+            await process_queue(ctx, tg, queue)
 
             # we processed all events and can cancel stdin_handler task
             stdin_handler.cancel()
@@ -347,15 +363,13 @@ def _continued_conversation(ctx: Context) -> tuple[Message]:
     return tuple(conversation)
 
 
-async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> None:
+async def process_queue(ctx: Context, tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> None:
     """
     Process all events in a queue.
 
     Processing is stopped when we encounter Eof() event.
     """
-    ctx = Context(state=State.STARTED, position=None, conversation=(SYSTEM_INSTRUCTIONS,), model=DEFAULT_MODEL,
-                  reasoning_effort=DEFAULT_REASONING_EFFORT,
-                  version=1)
+
     while (event := await queue.get()) != Eof():
         logger.info("got an event %s", event)
 
@@ -425,8 +439,11 @@ async def process_queue(tg: asyncio.TaskGroup, queue: asyncio.Queue[Event]) -> N
             case State.THINKING:
                 match event:
                     case UciNewGame():
-                        ctx = ctx.versioned_update(state=State.PLAYING, position=None, conversation=(SYSTEM_INSTRUCTIONS,))
+                        ctx = ctx.versioned_update(state=State.PLAYING, position=None,
+                                                   conversation=(SYSTEM_INSTRUCTIONS,))
                     case LLMResponded() if event.context_version == ctx.version:
+                        # local filesystem is fast, no need to do `write_text` in asyncio.to_thread
+                        ctx.save_conversation_to.write_text(json.dumps(ctx.conversation, sort_keys=True, indent=4))
                         output(f"bestmove {event.best_move}")
                         ctx = ctx.versioned_update(
                             state=State.PLAYING,

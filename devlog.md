@@ -3,7 +3,8 @@
 ## Week of 2026-11-15 -- 2026-11-21
 Goals:
 * Support post-game analysis
-* Clean "Inspect Code"
+* Pass Intellij "Inspect Code" without warnings
+* Check if it works on 3.15
 
 ## 2026-11-15
 Goals:
