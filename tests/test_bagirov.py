@@ -5,12 +5,13 @@ import os
 import chess
 
 
-async def test_main():
+async def test_playing_and_post_game_analysis():
     """
     Integration test: start a process for real and play a couple of moves with it via UCI interface.
     """
     process = await asyncio.create_subprocess_exec(
-        "uv", "run", "bagirov",
+        "uv",
+        "run", "bagirov", "--save-llm-interactions-to", "llm-interactions/test_interaction.json",
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE)
     assert process.stdin is not None
@@ -55,6 +56,15 @@ async def test_main():
     assert not stdout_data
     assert not stderr_data
     assert process.returncode == 0
+
+    # now test that post-game analysis works
+    analysis_process = await asyncio.create_subprocess_exec(
+        "uv",
+        "run", "bagirov-analyze", "--", "llm-interactions/test_interaction.json",
+        stdout=asyncio.subprocess.PIPE)
+    analysis_stdout_data, _ = await analysis_process.communicate()
+    assert analysis_stdout_data
+    assert analysis_process.returncode == 0
 
 
 async def read_line(reader: asyncio.StreamReader) -> str:
