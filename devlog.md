@@ -1,14 +1,23 @@
 # devlog
 
+## Week of 2026-11-15 -- 2026-11-21
+Goals:
+* Support post-game analysis
+* Clean "Inspect Code"
+
+## 2026-11-15
+Goals:
+* ⏳ `[started at 16:57]` support post-game analysis `[45m]` 
+  * See [context_and_analysis.md](./design/context_and_analysis.md#post-game-analysis)
+
 ## Week of 2026-11-08 -- 2026-11-14
 Goals:
 * ✅ Pass context during the game
-* Support post-game analysis
 
 ## 2026-11-13
 Goals:
 * ✅`[done in 1h 5m]` Pass context during the game `[1h]`
-  * See [context_and_analysis.md](./design/context_and_analysis.md)
+  * See [context_and_analysis.md](./design/context_and_analysis.md#context)
 
 ## Week of 2026-11-01 -- 2026-11-07
 Goals:
