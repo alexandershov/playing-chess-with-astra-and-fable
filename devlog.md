@@ -2,13 +2,13 @@
 
 ## Week of 2026-11-15 -- 2026-11-21
 Goals:
-* Support post-game analysis
+* ✅ Support post-game analysis
 * Pass Intellij "Inspect Code" without warnings
 * Check if it works on 3.15
 
 ## 2026-11-15
 Goals:
-* ⏳ `[started at 16:57]` support post-game analysis `[45m]` 
+* ✅ `[done in 1h 9m]` support post-game analysis `[45m]` 
   * See [context_and_analysis.md](./design/context_and_analysis.md#post-game-analysis)
 
 ## Week of 2026-11-08 -- 2026-11-14
