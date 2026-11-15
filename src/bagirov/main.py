@@ -80,8 +80,9 @@ class Context:
     model: str
     reasoning_effort: str
     version: int
-    # json representation of conversation is saved to this path after every successful LLM response
-    save_conversation_to: Path
+    # LLM interactions are saved to this path after every successful LLM response
+    # we save conversation, model, and reasoning_effort
+    save_llm_interactions_to: Path
 
     def versioned_update(self, **kwargs) -> Context:
         """Return new Context with the specified attributes and incremented version"""
@@ -275,12 +276,12 @@ def parse_args():
     """Parse command line arguments"""
     parser = argparse.ArgumentParser()
     parser.add_argument('--log-path', default='bagirov.log')
-    parser.add_argument('--save-conversation-to', default='conversations/{id}.json',
+    parser.add_argument('--save-llm-interactions-to', default='llm-interactions/{id}.json',
                         help="""
-                        Save conversation to the given file.
+                        Save llm interactions to the given file.
                         File will be overwritten.
                         `{id}` in the path will be replaced by random id.
-                        Specify `/dev/null` if you don't want to save conversation.
+                        Specify `/dev/null` if you don't want to save llm interactions.
                         """)
     return parser.parse_args()
 
@@ -318,11 +319,11 @@ async def amain() -> None:
             # bubble up and be logged in `except Exception` below. This is exactly what we want.
             stdin_handler = tg.create_task(process_stdin(queue))
 
-            save_conversation_to = Path(args.save_conversation_to.format(id=str(uuid.uuid4())))
+            save_llm_interactions_to = Path(args.save_llm_interactions_to.format(id=str(uuid.uuid4())))
             ctx = Context(state=State.STARTED, position=None, conversation=(SYSTEM_INSTRUCTIONS,),
                           model=DEFAULT_MODEL, reasoning_effort=DEFAULT_REASONING_EFFORT,
                           version=1,
-                          save_conversation_to=save_conversation_to)
+                          save_llm_interactions_to=save_llm_interactions_to)
             await process_queue(ctx, tg, queue)
 
             # we processed all events and can cancel stdin_handler task
@@ -443,7 +444,12 @@ async def process_queue(ctx: Context, tg: asyncio.TaskGroup, queue: asyncio.Queu
                                                    conversation=(SYSTEM_INSTRUCTIONS,))
                     case LLMResponded() if event.context_version == ctx.version:
                         # local filesystem is fast, no need to do `write_text` in asyncio.to_thread
-                        ctx.save_conversation_to.write_text(json.dumps(ctx.conversation, sort_keys=True, indent=4))
+                        ctx.save_llm_interactions_to.write_text(json.dumps(
+                            {
+                                "conversation": ctx.conversation,
+                                "model": ctx.model,
+                                "reasoning_effort": ctx.reasoning_effort,
+                            }, sort_keys=True, indent=4))
                         output(f"bestmove {event.best_move}")
                         ctx = ctx.versioned_update(
                             state=State.PLAYING,
