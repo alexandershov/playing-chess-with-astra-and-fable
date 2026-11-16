@@ -6,14 +6,14 @@ Goals:
 * ✅ Support post-game analysis
 * ✅ Pass Intellij "Inspect Code" without warnings
 * ✅ Check if it works on 3.15
-* Write tests to check the contents of llm-interactions file
+* ✅ Write tests to check the contents of llm-interactions file
 
 ## 2026-11-16
 Goals:
 * ✅ `[done in 29m]` Pass Intellij "Inspect Code" without warnings `[20m]`
 * ✅ `[done in 5m]` Check if it works on 3.15 `[15m]`
   * it doesn't work on 3.15, litellm requires fastuuid, and fastuuid doesn't support 3.15
-* ⏳ `[started at 17:27]` Write tests to check the contents of llm-interactions file `[20m]`
+* ✅ `[done in 28m]` Write tests to check the contents of llm-interactions file `[20m]`
 
 ## 2026-11-15
 Goals:
