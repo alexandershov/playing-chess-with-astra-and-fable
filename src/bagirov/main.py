@@ -221,6 +221,12 @@ def parse_uci_command(s: str) -> Event:
             return Position(
                 position=chess.Board(),
                 moves=parsed_moves)
+        case ["position", "startpos"]:
+            # apparently "moves" string is optional in a `position` command
+            # e.g. https://official-stockfish.github.io/docs/stockfish-wiki/UCI-Protocol-and-Stockfish-Commands.html#position
+            return Position(
+                position=chess.Board(),
+                moves=[])
         case ["go", *_]:
             # we ignore all arguments to the `go` command
             return Go()
