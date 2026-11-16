@@ -8,6 +8,8 @@ import asyncio
 import json
 from pathlib import Path
 
+# noinspection package-requirements
+# https://youtrack.jetbrains.com/issue/PY-84753/Importing-ldap-suggests-installing-pyldap-even-when-python-ldap-is-installed
 import litellm
 
 
