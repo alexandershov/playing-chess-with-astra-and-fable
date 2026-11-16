@@ -266,7 +266,7 @@ async def aiter_stdin() -> AsyncGenerator[str, Any]:
     Stdin is expected to contain utf-8 encoding lines.
     In case if lines are not valid utf-8 they'll be decoded using errors='backslashreplace'.
 
-    Returned lines end with the line separator (e.g. "\n")
+    Returned lines end with the OS-specific line separator (e.g. "\n")
     """
     reader = asyncio.StreamReader()
     protocol = asyncio.StreamReaderProtocol(reader)
