@@ -3,13 +3,13 @@
 ## Week of 2026-11-15 -- 2026-11-21
 Goals:
 * ✅ Support post-game analysis
-* Pass Intellij "Inspect Code" without warnings
+* ✅ Pass Intellij "Inspect Code" without warnings
 * Check if it works on 3.15
 * Write tests to check the contents of llm-interactions file
 
 ## 2026-11-16
 Goals:
-* ⏳ `[started at 15:24]` Pass Intellij "Inspect Code" without warnings `[20m]`
+* ✅ `[done in 29m]` Pass Intellij "Inspect Code" without warnings `[20m]`
 * Check if it works on 3.15 `[15m]`
 
 ## 2026-11-15
