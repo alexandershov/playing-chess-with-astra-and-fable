@@ -1,3 +1,4 @@
+<!--suppress ALL -->
 # devlog
 
 ## Week of 2026-11-15 -- 2026-11-21
