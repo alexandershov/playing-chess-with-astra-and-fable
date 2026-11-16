@@ -20,6 +20,9 @@ import chess
 # LITELLM_LOCAL_MODEL_COST_MAP makes it stop doing it
 # https://docs.litellm.ai/docs/proxy/custom_model_cost_map#option-2-serve-your-own-cost-map
 os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"
+
+# noinspection package-requirements
+# https://youtrack.jetbrains.com/issue/PY-84753/Importing-ldap-suggests-installing-pyldap-even-when-python-ldap-is-installed
 import litellm
 
 DEFAULT_MODEL = 'openai/gpt-6-luna'
