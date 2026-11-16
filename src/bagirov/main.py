@@ -431,7 +431,8 @@ async def process_queue(ctx: Context, tg: asyncio.TaskGroup, queue: asyncio.Queu
                         position = event.position.copy()
                         for move in event.moves:
                             try:
-                                position.push(move)
+                                # use push_uci, because it checks move legality
+                                position.push_uci(move.uci())
                             except chess.IllegalMoveError as exc:
                                 logger.info("ignoring position command %s because of illegal move: %s", event, exc)
                                 position = None
