@@ -241,7 +241,8 @@ async def find_best_move(ctx: Context, queue: asyncio.Queue[Event]):
             # cast to make type checker happy
             reasoning_effort=cast(Literal["none", "minimal", "low", "medium", "high", "xhigh", "max", "default"],
                                   ctx.reasoning_effort),
-            messages=ctx.conversation)
+            # convert to list to make type checker happy
+            messages=list(ctx.conversation))
     except Exception as exc:
         logger.exception("got an exception during LLM call")
         await queue.put(LLMErrored(str(exc), ctx.version))
