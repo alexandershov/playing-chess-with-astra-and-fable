@@ -1,6 +1,8 @@
 import asyncio
 import asyncio.subprocess
+import json
 import os
+from pathlib import Path
 
 import chess
 
@@ -56,6 +58,50 @@ async def test_playing_and_post_game_analysis():
     assert not stdout_data
     assert not stderr_data
     assert process.returncode == 0
+
+    # check llm-interactions file
+    llm_interaction = json.loads(Path("llm-interactions/test_interaction.json").read_text())
+    assert llm_interaction["model"] == "openai/gpt-6-luna"
+    assert llm_interaction["reasoning_effort"] == "low"
+
+    conversation = llm_interaction["conversation"]
+    # conversation should start with the system message
+    assert conversation[0]["role"] == "system"
+    # it doesn't matter what's the content of the system message is
+    assert isinstance(conversation[0]["content"], str)
+
+    # check the rest of the conversation
+    position_after_engine_first_move = chess.Board()
+    position_after_engine_first_move.push_uci(first_uci_move)
+
+    position_after_our_first_reply = position_after_engine_first_move.copy()
+    position_after_our_first_reply.push_uci("g8f6")
+
+    assert conversation[1:] == [
+        # initial position - we can hardcode it - it's not dynamic
+        {
+            "content": "your move, position FEN is rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            "role": "user",
+        },
+        {
+            "content": first_uci_move,
+            "role": "assistant",
+        },
+        # position after engine first move, fen is dynamic - it depends on the engine first move
+        {
+            "content": f"position FEN is {position_after_engine_first_move.fen()}, I've played the move g8f6",
+            "role": "user",
+        },
+        # position after engine first move, fen is dynamic - it depends on the engine first move
+        {
+            "content": f"your move, position FEN is {position_after_our_first_reply.fen()}",
+            "role": "user",
+        },
+        {
+            "content": second_uci_move,
+            "role": "assistant",
+        }
+    ]
 
     # now test that post-game analysis works
     analysis_process = await asyncio.create_subprocess_exec(
