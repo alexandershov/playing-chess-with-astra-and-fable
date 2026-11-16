@@ -92,7 +92,7 @@ async def test_playing_and_post_game_analysis():
             "content": f"position FEN is {position_after_engine_first_move.fen()}, I've played the move g8f6",
             "role": "user",
         },
-        # position after engine first move, fen is dynamic - it depends on the engine first move
+        # position after our first reply, fen is dynamic - it depends on the engine first move
         {
             "content": f"your move, position FEN is {position_after_our_first_reply.fen()}",
             "role": "user",
