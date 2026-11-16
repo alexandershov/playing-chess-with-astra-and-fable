@@ -449,6 +449,10 @@ async def process_queue(ctx: Context, tg: asyncio.TaskGroup, queue: asyncio.Queu
                         ctx = ctx.versioned_update(state=State.PLAYING, position=None,
                                                    conversation=(SYSTEM_INSTRUCTIONS,))
                     case LLMResponded() if event.context_version == ctx.version:
+                        output(f"bestmove {event.best_move}")
+                        ctx = ctx.versioned_update(
+                            state=State.PLAYING,
+                            conversation=(*ctx.conversation, {"role": "assistant", "content": event.best_move}))
                         # local filesystem is fast, no need to do `write_text` in asyncio.to_thread
                         ctx.save_llm_interactions_to.write_text(json.dumps(
                             {
@@ -456,10 +460,6 @@ async def process_queue(ctx: Context, tg: asyncio.TaskGroup, queue: asyncio.Queu
                                 "model": ctx.model,
                                 "reasoning_effort": ctx.reasoning_effort,
                             }, sort_keys=True, indent=4))
-                        output(f"bestmove {event.best_move}")
-                        ctx = ctx.versioned_update(
-                            state=State.PLAYING,
-                            conversation=(*ctx.conversation, {"role": "assistant", "content": event.best_move}))
                     case LLMErrored() if event.context_version == ctx.version:
                         logger.info("exiting, LLM returned an error: %s", event.description)
                         ctx = ctx.versioned_update(state=State.QUIT)
