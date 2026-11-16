@@ -146,6 +146,8 @@ class LLMResponded(Event):
     """
     LLM played the best_move at the given version.
     best_move is in UCI format, e.g. "e2e4".
+
+    context_version is used for optimistic locking.
     """
     best_move: str
     context_version: int
@@ -153,7 +155,11 @@ class LLMResponded(Event):
 
 @dataclass(frozen=True)
 class LLMErrored(Event):
-    """LLM responded with an error at the given version."""
+    """
+    LLM responded with an error at the given version.
+
+    context_version is used for optimistic locking.
+    """
     description: str
     context_version: int
 
@@ -165,7 +171,7 @@ class Quit(Event):
 
 @dataclass(frozen=True)
 class Eof(Event):
-    """Artificial event that is generated when we get EOF in stdin"""
+    """Artificial event that is generated when we get EOF from stdin"""
 
 
 @dataclass(frozen=True)
