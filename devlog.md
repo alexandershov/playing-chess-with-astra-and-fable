@@ -12,7 +12,8 @@ Goals:
 Goals:
 * ✅ `[done in 29m]` Pass Intellij "Inspect Code" without warnings `[20m]`
 * ✅ `[done in 5m]` Check if it works on 3.15 `[15m]`
-  * it doesn't work on 3.15, litellm requires fastuuid, and fastuuid doesn't support 3.15
+  * it doesn't work on 3.15, litellm requires fastuuid, and fastuuid doesn't support 3.15.
+  * actually, it works, newer versions of litellm don't require fastuuid on python 3.15
 * ✅ `[done in 28m]` Write tests to check the contents of llm-interactions file `[20m]`
 
 ## 2026-11-15
