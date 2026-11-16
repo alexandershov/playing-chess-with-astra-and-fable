@@ -335,7 +335,7 @@ async def amain() -> None:
         async with asyncio.TaskGroup() as tg:
             # since we create task in a TaskGroup, exceptions in process_stdin will
             # bubble up and be logged in `except Exception` below. This is exactly what we want.
-            stdin_handler = tg.create_task(process_stdin(queue))
+            tg.create_task(process_stdin(queue))
 
             save_llm_interactions_to = Path(args.save_llm_interactions_to.format(id=str(uuid.uuid4())))
             ctx = Context(state=State.STARTED, position=None, conversation=(SYSTEM_INSTRUCTIONS,),
@@ -344,12 +344,9 @@ async def amain() -> None:
                           save_llm_interactions_to=save_llm_interactions_to)
             await process_queue(ctx, tg, queue)
 
-            # we processed all events and can cancel stdin_handler task
-            stdin_handler.cancel()
-            try:
-                await stdin_handler
-            except asyncio.CancelledError:
-                pass
+            # we processed all events and can cancel all background tasks (e.g. stdin_handler, find_best_move)
+            # so we don't wait for them
+            tg.cancel()
     except Exception:
         logger.exception('got an unexpected exception')
         raise
