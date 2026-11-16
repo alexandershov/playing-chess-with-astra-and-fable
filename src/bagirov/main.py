@@ -351,7 +351,7 @@ async def amain() -> None:
 
 def _continued_conversation(ctx: Context) -> tuple[Message]:
     """
-    Adds messages to the ctx.conversation.
+    Adds messages to the ctx.conversation. Called after `go` UCI command.
     On a high level conversation looks like this:
     * `[system]` Let's play chess, respond with uci move ...
     * `[user]` Position FEN is {fen}, I've played the move {uci}
@@ -367,10 +367,10 @@ def _continued_conversation(ctx: Context) -> tuple[Message]:
 
     if ctx.position.move_stack:
         # we have a user move, let's add it to the conversation
-        position = ctx.position.copy()
-        last_move = position.pop()
+        prev_position = ctx.position.copy()
+        last_move = prev_position.pop()
         conversation.append(
-            {"role": "user", "content": f"position FEN is {position.fen()}, I've played the move {last_move.uci()}"})
+            {"role": "user", "content": f"position FEN is {prev_position.fen()}, I've played the move {last_move.uci()}"})
     conversation.append({"role": "user", "content": f"your move, position FEN is {ctx.position.fen()}"})
 
     return tuple(conversation)
