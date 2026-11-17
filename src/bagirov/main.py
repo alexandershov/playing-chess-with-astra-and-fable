@@ -87,10 +87,6 @@ class Context:
     # we save conversation, model, and reasoning_effort
     save_llm_interactions_to: Path
 
-    def versioned_update(self, **kwargs) -> Context:
-        """Return new Context with the specified attributes and incremented version"""
-        return dataclasses.replace(self, **kwargs, version=self.version + 1)
-
 
 class Event:
     """
@@ -373,7 +369,8 @@ def _continued_conversation(ctx: Context) -> tuple[Message]:
         prev_position = ctx.position.copy()
         last_move = prev_position.pop()
         conversation.append(
-            {"role": "user", "content": f"position FEN is {prev_position.fen()}, I've played the move {last_move.uci()}"})
+            {"role": "user",
+             "content": f"position FEN is {prev_position.fen()}, I've played the move {last_move.uci()}"})
     conversation.append({"role": "user", "content": f"your move, position FEN is {ctx.position.fen()}"})
 
     return tuple(conversation)
@@ -411,7 +408,7 @@ async def process_queue(ctx: Context, tg: asyncio.TaskGroup, queue: asyncio.Queu
             output("readyok")
             continue
         elif isinstance(event, Quit):
-            ctx = ctx.versioned_update(state=State.QUIT)
+            ctx = dataclasses.replace(ctx, state=State.QUIT, version=ctx.version + 1)
             break
 
         match ctx.state:
@@ -422,13 +419,15 @@ async def process_queue(ctx: Context, tg: asyncio.TaskGroup, queue: asyncio.Queu
                         output(f"option name model type string default {DEFAULT_MODEL}")
                         output(f"option name reasoning_effort type string default {DEFAULT_REASONING_EFFORT}")
                         output("uciok")
-                        ctx = ctx.versioned_update(state=State.PLAYING)
+                        ctx = dataclasses.replace(ctx, state=State.PLAYING, version=ctx.version + 1)
                     case _:
                         logger.info("ignoring unexpected event %s", event)
             case State.PLAYING:
                 match event:
                     case UciNewGame():
-                        ctx = ctx.versioned_update(position=None, conversation=(SYSTEM_INSTRUCTIONS,))
+                        ctx = dataclasses.replace(
+                            ctx, position=None, conversation=(SYSTEM_INSTRUCTIONS,),
+                            version=ctx.version + 1)
                     case Position():
                         # apply moves to the position
                         position = event.position.copy()
@@ -441,28 +440,35 @@ async def process_queue(ctx: Context, tg: asyncio.TaskGroup, queue: asyncio.Queu
                                 position = None
                                 break
                         if position is not None:
-                            ctx = ctx.versioned_update(position=position)
+                            ctx = dataclasses.replace(ctx, position=position, version=ctx.version + 1)
                     case Go():
                         if ctx.position is None:
                             logger.info("ignoring `go` command without position")
                         else:
                             # update ctx before starting a task, so version in LLMResponded/LLMErrored will match context version
-                            ctx = ctx.versioned_update(
+                            ctx = dataclasses.replace(
+                                ctx,
                                 state=State.THINKING,
-                                conversation=_continued_conversation(ctx))
+                                conversation=_continued_conversation(ctx),
+                                version=ctx.version + 1)
                             tg.create_task(find_best_move(ctx, queue=queue))
                     case _:
                         logger.info("ignoring unexpected event %s", event)
             case State.THINKING:
                 match event:
                     case UciNewGame():
-                        ctx = ctx.versioned_update(state=State.PLAYING, position=None,
-                                                   conversation=(SYSTEM_INSTRUCTIONS,))
+                        ctx = dataclasses.replace(
+                            ctx, state=State.PLAYING, position=None,
+                            conversation=(SYSTEM_INSTRUCTIONS,),
+                            version=ctx.version + 1)
                     case LLMResponded() if event.context_version == ctx.version:
                         output(f"bestmove {event.best_move}")
-                        ctx = ctx.versioned_update(
+                        ctx = dataclasses.replace(
+                            ctx,
                             state=State.PLAYING,
-                            conversation=(*ctx.conversation, {"role": "assistant", "content": event.best_move}))
+                            conversation=(*ctx.conversation,
+                                          {"role": "assistant", "content": event.best_move}),
+                            version=ctx.version + 1)
                         # local filesystem is fast, no need to do `write_text` in asyncio.to_thread
                         ctx.save_llm_interactions_to.write_text(json.dumps(
                             {
@@ -472,7 +478,7 @@ async def process_queue(ctx: Context, tg: asyncio.TaskGroup, queue: asyncio.Queu
                             }, sort_keys=True, indent=4))
                     case LLMErrored() if event.context_version == ctx.version:
                         logger.info("exiting, LLM returned an error: %s", event.description)
-                        ctx = ctx.versioned_update(state=State.QUIT)
+                        ctx = dataclasses.replace(ctx, state=State.QUIT, version=ctx.version + 1)
                         break
                     case LLMErrored() | LLMResponded():
                         # outdated event, version has changed
