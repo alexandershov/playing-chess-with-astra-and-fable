@@ -37,7 +37,9 @@ async def test_playing_and_post_game_analysis():
     await write_line(process.stdin, "ucinewgame")
     await write_line(process.stdin, "position startpos moves")
     await write_line(process.stdin, "go")
-    bestmove_prefix, first_uci_move = (await read_line(process.stdout)).split()
+    # read to temporary variable, so pytest --showlocals will show its value in case of error
+    first_bestmove_line = (await read_line(process.stdout)).split()
+    bestmove_prefix, first_uci_move = first_bestmove_line
     assert bestmove_prefix == "bestmove"
 
     # checks move validity
@@ -48,7 +50,9 @@ async def test_playing_and_post_game_analysis():
 
     await write_line(process.stdin, f"position startpos moves {first_uci_move} g8f6")
     await write_line(process.stdin, "go")
-    _, second_uci_move = (await read_line(process.stdout)).split()
+    # read to temporary variable, so pytest --showlocals will show its value in case of error
+    second_bestmove_line = (await read_line(process.stdout)).split()
+    _, second_uci_move = second_bestmove_line
     # checks move validity
     position.push_uci(second_uci_move)
 
