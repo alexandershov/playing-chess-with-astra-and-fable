@@ -256,6 +256,7 @@ async def find_best_move(ctx: Context, queue: asyncio.Queue[Event]):
         await queue.put(LLMErrored(str(exc), ctx.version))
         return
     # noinspection unresolved-references
+    logger.info("got response %s", response)
     uci_move = response.output_text
     assert uci_move is not None
     await queue.put(LLMResponded(uci_move, ctx.version))
