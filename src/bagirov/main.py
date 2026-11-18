@@ -244,19 +244,19 @@ async def find_best_move(ctx: Context, queue: asyncio.Queue[Event]):
     assert ctx.position is not None
     logger.info("conversation with LLM: %s", ctx.conversation)
     try:
-        response = await litellm.acompletion(
+        response = await litellm.aresponses(
             model=ctx.model,
             # cast to make type checker happy
             reasoning_effort=cast(Literal["none", "minimal", "low", "medium", "high", "xhigh", "max", "default"],
                                   ctx.reasoning_effort),
             # convert to list to make type checker happy
-            messages=list(ctx.conversation))
+            input=list(ctx.conversation))
     except Exception as exc:
         logger.exception("got an exception during LLM call")
         await queue.put(LLMErrored(str(exc), ctx.version))
         return
     # noinspection unresolved-references
-    uci_move = response.choices[0].message.content
+    uci_move = response.output_text
     assert uci_move is not None
     await queue.put(LLMResponded(uci_move, ctx.version))
 
