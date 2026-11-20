@@ -36,7 +36,9 @@ SYSTEM_INSTRUCTIONS: Message = {
         """\
         You will play a game of chess with the user.
         You will be asked to find the best move in the specific positions.
-        Return the move in UCI format (like e2e4).
+        Return the move in UCI format (like e2e4). 
+        Don't return anything else except for the best move, your output will be fed 
+        directly into UCI-compatible GUI.
         Don't call any external tools, find the best move by yourself""")
 }
 
