@@ -25,5 +25,10 @@ uv run pytest
 [banksia](https://banksiagui.com/download/) - chess GUI, works on mac.
 Start it, then "Preferences" -> "Engines", press "+" and select `src/bagirov/main.py`.
 
+To play with Astra, set model in GUI options to "openai/gpt-6.2-astra" and reasoning_effort to "xhigh".
+
+To play with Fable, set model to "anthropic/claude-fable-5-2" and reasoning_effort to "high".
+On "max" Fable spends too much time and money.
+
 ### UCI
 [UCI protocol description](https://www.wbec-ridderkerk.nl/html/UCIProtocol.html)
