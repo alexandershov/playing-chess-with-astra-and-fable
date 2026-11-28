@@ -33,6 +33,8 @@ async def amain():
             "role": "user",
             "content": "now analyze the game (without external tools), point out your and my mistakes"
         }]
+    # remove system instructions, so LLM will respond with analysis instead of UCI move.
+    messages.pop(0)
     response = await litellm.acompletion(
         model=llm_interactions["model"],
         reasoning_effort=llm_interactions["reasoning_effort"],
