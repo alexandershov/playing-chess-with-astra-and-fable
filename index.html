@@ -38,6 +38,10 @@
         .move {
             font-style: italic;
         }
+
+        .pre {
+            font-size: 16px;
+        }
     </style>
 </head>
 <body>
@@ -588,13 +592,12 @@ play 5 games with Fable which is supposed to be a weaker opponent.
     Speaking of terrible judgement: just for fun I've asked Astra 6.2 to implement my engine code from scratch and it
     ended up with the this monstrosity:
 </p>
-<blockquote>
-    <pre>with ThreadPoolExecutor(max_workers=1) as worker:
-    server = worker.submit(asyncio.run, serve())
-    </pre>
-</blockquote>
+<pre>
+ <span class="pre">with ThreadPoolExecutor(max_workers=1) as worker:</span>
+     <span class="pre">server = worker.submit(asyncio.run, serve())</span>
+</pre>
 <p>
-    I don't have a problem with a 10% chance of AI wiping out humanity, but can we please start an event loop in the
+    I don't have a problem with a 10% chance of AI wiping out humanity, but can we please start an event loop on the
     main thread?
 </p>
 <p>
